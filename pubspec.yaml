@@ -34,8 +34,20 @@ dependencies:
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
+  camera: ^0.12.2
+  camera_android: ^0.10.12
+  google_mlkit_face_detection: ^0.15.1
+  tflite_flutter: ^0.12.1
+  flutter_secure_storage: ^11.2.0
+  sqflite: ^2.4.5
+  path: ^1.9.1
+  excel: ^4.0.6
+  file_picker: ^13.3.1
+  share_plus: ^13.3.1
 
 dev_dependencies:
+  integration_test:
+    sdk: flutter
   flutter_test:
     sdk: flutter
 
@@ -45,12 +57,21 @@ dev_dependencies:
   # package. See that file for information about deactivating specific lint
   # rules and activating additional ones.
   flutter_lints: ^6.0.0
+  sqflite_common_ffi: ^2.4.5
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
 
 # The following section is specific to Flutter packages.
 flutter:
+  assets:
+    - assets/models/mobile_facenet.tflite
+    - assets/models/cavaface.tflite
+    - assets/models/sface.onnx
+    - assets/models/CavaFace-LICENSE.txt
+    - assets/models/SFace-LICENSE.txt
+    - assets/models/MobileFaceNet-LICENSE.txt
+    - assets/models/MobileFaceNet-APACHE-2.0.txt
 
   # The following line ensures that the Material Icons font is
   # included with your application, so that you can use the icons in

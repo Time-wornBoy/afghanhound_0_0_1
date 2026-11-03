@@ -1,48 +1,102 @@
-# Miscellaneous
-*.class
-*.log
-*.pyc
-*.swp
-.DS_Store
-.atom/
-.build/
-.buildlog/
-.history
-.svn/
-.swiftpm/
-migrate_working_dir/
+# ==============================================================================
+# Flutter / Dart 라이브러리 및 패키지 캐시 (자동 다운로드되므로 제외)
+# ==============================================================================
+.dart_tool/
+.packages
+.pub/
+.pub-cache/
+.flutter-plugins
+.flutter-plugins-dependencies
+**/doc/api/
+/coverage/
 
-# IntelliJ related
+# ==============================================================================
+# 빌드 산출물 (컴파일 결과물이므로 제외)
+# ==============================================================================
+/build/
+**/[Aa]ndroid/**/build/
+/android/app/debug
+/android/app/profile
+/android/app/release
+
+# 심볼 / 난독화 맵
+app.*.symbols
+app.*.map.json
+
+# ==============================================================================
+# Android 관련 라이브러리, 캐시, 개인 설정 및 서명 키
+# ==============================================================================
+**/android/.gradle/
+**/android/.kotlin/
+**/android/captures/
+**/android/local.properties
+**/android/.cxx/
+
+# 앱 서명 키 및 비밀번호 (보안상 절대 업로드 금지)
+key.properties
+**/*.keystore
+**/*.jks
+
+# ==============================================================================
+# iOS 관련 라이브러리 (CocoaPods) 및 임시 파일
+# ==============================================================================
+**/ios/Pods/
+**/ios/.symlinks/
+**/ios/Flutter/Flutter.framework
+**/ios/Flutter/Flutter.podspec
+**/ios/Flutter/Generated.xcconfig
+**/ios/Flutter/app.flx
+**/ios/Flutter/flutter_assets/
+**/ios/Flutter/.last_build_id
+**/ios/ServiceDefinitions.json
+**/ios/**/xcuserdata/
+**/ios/**/DerivedData/
+*.mode1v3
+*.mode2v3
+*.moved-aside
+*.pbxuser
+*.perspectivev3
+
+# ==============================================================================
+# 대용량 AI/ML 모델 및 바이너리 (100MB 초과 및 저장소 비대화 방지)
+# ==============================================================================
+*.tflite
+*.onnx
+*.bin
+*.pt
+*.safetensors
+assets/models/*.tflite
+assets/models/*.onnx
+
+# ==============================================================================
+# IDE 및 운영체제 임시 파일
+# ==============================================================================
+# IntelliJ / Android Studio
 *.iml
 *.ipr
 *.iws
 .idea/
 
-# The .vscode folder contains launch configuration and tasks you configure in
-# VS Code which you may wish to be included in version control, so this line
-# is commented out by default.
-#.vscode/
+# VS Code (개인 세션 캐시 제외)
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
 
-# Flutter/Dart/Pub related
-**/doc/api/
-**/ios/Flutter/.last_build_id
-.dart_tool/
-.flutter-plugins-dependencies
-.pub-cache/
-.pub/
-/build/
-/coverage/
+# OS 생성 파일
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
 
-# Symbolication related
-app.*.symbols
-
-# Obfuscation related
-app.*.map.json
-
-# Android Studio will place build artifacts here
-/android/app/debug
-/android/app/profile
-/android/app/release
-
-# Widget Preview related
+# 기타 임시 파일
+*.log
+*.class
+*.pyc
+*.swp
+.history
 .widget_preview/
+.env*

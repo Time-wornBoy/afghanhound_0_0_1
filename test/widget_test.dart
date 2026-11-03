@@ -31,14 +31,13 @@ void main() {
     expect(find.text('1'), findsOneWidget);
   });
 
-  testWidgets('App opens the face detection preparation screen', (
+  testWidgets('App opens intro without starting the camera', (
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(const MyApp());
-
-    expect(find.byType(FaceDetectionPage), findsOneWidget);
-    expect(find.text('얼굴 검출'), findsOneWidget);
-    expect(find.textContaining('다음 단계에서 전면 카메라를 연결합니다.'), findsOneWidget);
+    expect(find.byType(FaceDetectionPage), findsNothing);
+    expect(find.text('출퇴근 간편체크'), findsOneWidget);
+    expect(find.text('체크하기'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

@@ -1,3 +1,4 @@
+// ignore_for_file: non_constant_identifier_names
 import 'package:flutter/material.dart';
 
 import 'features/face_detection/face_detection_page.dart';
@@ -13,7 +14,7 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Flutter Demo',
+      title: '출퇴근 간편체크',
       theme: ThemeData(
         // This is the theme of your application.
         //
@@ -32,7 +33,7 @@ class MyApp extends StatelessWidget {
         // tested with just a hot reload.
         colorScheme: .fromSeed(seedColor: Colors.deepPurple),
       ),
-      home: const FaceDetectionPage(),
+      home: const AttendanceIntroPage(),
     );
   }
 }
@@ -121,4 +122,55 @@ class _MyHomePageState extends State<MyHomePage> {
       ),
     );
   }
+}
+
+class AttendanceIntroPage extends StatelessWidget {
+  const AttendanceIntroPage({super.key});
+  @override
+  Widget build(BuildContext Obj_Context) => Scaffold(
+    body: SafeArea(
+      child: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.fact_check_outlined,
+                size: 88,
+                color: Theme.of(Obj_Context).colorScheme.primary,
+              ),
+              const SizedBox(height: 28),
+              const Text(
+                '출퇴근 간편체크',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 34, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                '카메라를 바라보면 출퇴근을 간편하게 기록합니다.',
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 40),
+              SizedBox(
+                width: 280,
+                height: 64,
+                child: FilledButton(
+                  onPressed: () => Navigator.of(Obj_Context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const FaceDetectionPage(AutoStart: true),
+                    ),
+                  ),
+                  child: const Text(
+                    '체크하기',
+                    style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
 }
