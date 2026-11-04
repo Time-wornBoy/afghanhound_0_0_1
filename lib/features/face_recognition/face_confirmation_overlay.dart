@@ -3,6 +3,8 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
+import '../../common/app_language.dart';
+
 import 'face_confirmation.dart';
 
 class FaceConfirmationOverlay extends StatelessWidget {
@@ -46,8 +48,9 @@ class FaceConfirmationOverlay extends StatelessWidget {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(
-                          '${Confirmation.Profile.Name}님이 맞습니까?',
+                        AppText(
+                          'message.are_you',
+                          Parameters: {'name': Confirmation.Profile.Name},
                           textAlign: TextAlign.center,
                           style: const TextStyle(
                             fontSize: 24,
@@ -57,7 +60,7 @@ class FaceConfirmationOverlay extends StatelessWidget {
                         ),
                         const SizedBox(height: 12),
                         if (str_Error != null)
-                          Text(
+                          AppText(
                             str_Error,
                             textAlign: TextAlign.center,
                             style: const TextStyle(color: Colors.black87),
@@ -78,14 +81,16 @@ class FaceConfirmationOverlay extends StatelessWidget {
                               onPressed: IsSaving
                                   ? null
                                   : () => OnConfirm(false),
-                              child: Text(str_Error == null ? '아닙니다' : '다시 인식'),
+                              child: AppText(
+                                str_Error == null ? '아닙니다' : '다시 인식',
+                              ),
                             ),
                             if (str_Error == null)
                               FilledButton(
                                 onPressed: IsSaving || !obj_Snapshot.hasData
                                     ? null
                                     : () => OnConfirm(true),
-                                child: const Text('맞습니다'),
+                                child: const AppText('message.yes'),
                               ),
                           ],
                         ),

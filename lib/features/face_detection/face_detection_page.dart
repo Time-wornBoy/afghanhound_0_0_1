@@ -5,6 +5,9 @@ import 'dart:async';
 import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+
+import '../../common/app_language.dart';
+
 import 'package:flutter/services.dart';
 
 import 'face_detection_painter.dart';
@@ -376,18 +379,19 @@ class _FaceDetectionPageState extends State<FaceDetectionPage>
           final bool? bool_Confirmed = await showDialog<bool>(
             context: context,
             builder: (obj_Context) => AlertDialog(
-              title: const Text('얼굴 샘플 추가 확인'),
-              content: Text(
-                '방금 감지한 얼굴을 ${obj_Registration.Name}님의 샘플로 추가하시겠습니까?\n본인 얼굴인지 확인해 주세요.',
+              title: const AppText('message.confirm_face_sample'),
+              content: AppText(
+                'message.add_this_face_to_s_samples_please',
+                Parameters: {'name': obj_Registration.Name},
               ),
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(obj_Context, false),
-                  child: const Text('취소'),
+                  child: const AppText('message.cancel'),
                 ),
                 FilledButton(
                   onPressed: () => Navigator.pop(obj_Context, true),
-                  child: const Text('샘플 추가'),
+                  child: const AppText('message.add_sample'),
                 ),
               ],
             ),
@@ -434,7 +438,7 @@ class _FaceDetectionPageState extends State<FaceDetectionPage>
               '${obj_Registration.Name}님 ${obj_Registration.IsAdditionalSample ? '샘플 추가' : '등록'} 완료';
         });
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(_str_RecognitionStatus)));
+            .showSnackBar(SnackBar(content: AppText(_str_RecognitionStatus)));
       } else {
         final List<FaceProfile> list_Profiles = _obj_Recognition.GetProfiles();
         final FaceConsensus obj_Match = FaceConsensus.GetMatch(
@@ -663,23 +667,30 @@ class _FaceDetectionPageState extends State<FaceDetectionPage>
     final obj_Controller = _obj_Controller;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('출퇴근 체크'),
+        title: const AppText('message.attendance_check_2'),
         actions: [
-          TextButton(
-            onPressed:
-                _bool_Saving ||
-                    _bool_Starting ||
-                    _bool_DialogOpen ||
-                    _obj_Confirmation != null
-                ? null
-                : ShowAttendance,
-            child: const Text('출퇴근 내역'),
-          ),
-          TextButton(
-            onPressed: _bool_Ready && !_bool_Saving && _obj_Confirmation == null
-                ? ShowProfiles
-                : null,
-            child: const Text('등록 목록'),
+          PopupMenuButton<String>(
+            icon: const Icon(Icons.more_horiz),
+            enabled:
+                !_bool_Saving &&
+                !_bool_Starting &&
+                !_bool_DialogOpen &&
+                _obj_Confirmation == null,
+            onSelected: (str_Action) {
+              if (str_Action == 'history') ShowAttendance();
+              if (str_Action == 'profiles') ShowProfiles();
+            },
+            itemBuilder: (_) => [
+              const PopupMenuItem(
+                value: 'history',
+                child: AppText('message.attendance_history'),
+              ),
+              PopupMenuItem(
+                value: 'profiles',
+                enabled: _bool_Ready,
+                child: const AppText('message.registered_people'),
+              ),
+            ],
           ),
         ],
       ),
@@ -704,15 +715,15 @@ class _FaceDetectionPageState extends State<FaceDetectionPage>
                                 ),
                               ),
                       )
-                    : const Text(
-                        '전면 카메라',
+                    : const AppText(
+                        'message.front_camera',
                         style: TextStyle(color: Colors.white70),
                       ),
               ),
               if (_obj_Enrollment != null &&
                   _obj_Registration?.IsAdditionalSample == false)
                 Padding(
-                  padding: const EdgeInsets.only(top: 96),
+                  padding: const EdgeInsets.only(top: 80, bottom: 180),
                   child: FaceEnrollmentGuide(
                     Enrollment: _obj_Enrollment!,
                     Status: _str_RecognitionStatus,
@@ -720,8 +731,8 @@ class _FaceDetectionPageState extends State<FaceDetectionPage>
                 ),
               if (_obj_Feedback.Title != null)
                 Positioned.fill(
-                  top: 96,
-                  bottom: 100,
+                  top: 80,
+                  bottom: 180,
                   child: IgnorePointer(
                     child: Center(
                       child: SingleChildScrollView(
@@ -735,8 +746,9 @@ class _FaceDetectionPageState extends State<FaceDetectionPage>
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Text(
+                              AppText(
                                 _obj_Feedback.Title!,
+                                IsOutlined: true,
                                 textAlign: TextAlign.center,
                                 style: const TextStyle(
                                   color: Colors.white,
@@ -745,7 +757,7 @@ class _FaceDetectionPageState extends State<FaceDetectionPage>
                                 ),
                               ),
                               if (_obj_Feedback.Detail != null)
-                                Text(
+                                AppText(
                                   _obj_Feedback.Detail!,
                                   textAlign: TextAlign.center,
                                   style: const TextStyle(color: Colors.white70),
@@ -758,9 +770,9 @@ class _FaceDetectionPageState extends State<FaceDetectionPage>
                   ),
                 ),
               Positioned(
-                left: 104,
-                right: 104,
-                bottom: 12,
+                left: 16,
+                right: 16,
+                bottom: 84,
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxHeight: 88),
                   child: SingleChildScrollView(
@@ -773,7 +785,7 @@ class _FaceDetectionPageState extends State<FaceDetectionPage>
                         color: Colors.black87,
                         borderRadius: BorderRadius.circular(8),
                       ),
-                      child: Text(
+                      child: AppText(
                         _str_Error != null ||
                                 !_bool_Active ||
                                 _obj_Result == null
@@ -782,7 +794,7 @@ class _FaceDetectionPageState extends State<FaceDetectionPage>
                         textAlign: TextAlign.center,
                         style: const TextStyle(
                           color: Colors.white,
-                          fontSize: 19,
+                          fontSize: 17,
                         ),
                       ),
                     ),
@@ -790,15 +802,21 @@ class _FaceDetectionPageState extends State<FaceDetectionPage>
                 ),
               ),
               Positioned(
-                left: 8,
-                right: 8,
+                left: 16,
+                right: 16,
                 bottom: 12,
                 child: Row(
                   children: [
                     if (_bool_Ready && _bool_Requested)
                       IconButton.filled(
-                        iconSize: 72,
-                        tooltip: _obj_Registration == null ? '얼굴 등록' : '등록 취소',
+                        iconSize: 28,
+                        constraints: const BoxConstraints(
+                          minWidth: 56,
+                          minHeight: 56,
+                        ),
+                        tooltip: AppLanguage.GetText(
+                          _obj_Registration == null ? '얼굴 등록' : '등록 취소',
+                        ),
                         icon: Icon(
                           _obj_Registration == null
                               ? Icons.person_add_alt_1
@@ -828,8 +846,14 @@ class _FaceDetectionPageState extends State<FaceDetectionPage>
                       ),
                     const Spacer(),
                     IconButton.filled(
-                      iconSize: 72,
-                      tooltip: _bool_Requested ? '검출 중지' : '검출 시작',
+                      iconSize: 28,
+                      constraints: const BoxConstraints(
+                        minWidth: 56,
+                        minHeight: 56,
+                      ),
+                      tooltip: AppLanguage.GetText(
+                        _bool_Requested ? '검출 중지' : '검출 시작',
+                      ),
                       icon: Icon(
                         _bool_Requested ? Icons.stop : Icons.play_arrow,
                       ),
@@ -866,36 +890,36 @@ class _FaceDetectionPageState extends State<FaceDetectionPage>
                     showSelectedIcon: false,
                     style: ButtonStyle(
                       textStyle: const WidgetStatePropertyAll(
-                        TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
+                        TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
                       ),
                       shape: WidgetStatePropertyAll(
                         RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(5),
+                          borderRadius: BorderRadius.circular(14),
                         ),
                       ),
                       padding: const WidgetStatePropertyAll(
-                        EdgeInsets.symmetric(horizontal: 32, vertical: 16),
+                        EdgeInsets.symmetric(horizontal: 24, vertical: 12),
                       ),
-                      minimumSize: const WidgetStatePropertyAll(Size(0, 80)),
+                      minimumSize: const WidgetStatePropertyAll(Size(0, 56)),
                       foregroundColor: const WidgetStatePropertyAll(
                         Colors.white,
                       ),
                       backgroundColor: WidgetStateProperty.resolveWith(
                         (set_States) =>
                             (set_States.contains(WidgetState.selected)
-                                    ? Colors.orange
+                                    ? const Color(0xFF246BCE)
                                     : Colors.black)
-                                .withValues(alpha: 0.5),
+                                .withValues(alpha: 0.9),
                       ),
                     ),
                     segments: const [
                       ButtonSegment(
                         value: AttendanceMode.checkIn,
-                        label: Text('출근'),
+                        label: AppText('attendance.clock_in'),
                       ),
                       ButtonSegment(
                         value: AttendanceMode.checkOut,
-                        label: Text('퇴근'),
+                        label: AppText('attendance.clock_out'),
                       ),
                     ],
                     selected: {_obj_AttendanceMode},

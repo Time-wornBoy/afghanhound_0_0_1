@@ -1,6 +1,8 @@
 // ignore_for_file: non_constant_identifier_names
 import 'package:flutter/material.dart';
 
+import '../../common/app_language.dart';
+
 import 'attendance_store.dart';
 import 'attendance_summary.dart';
 import 'attendance_monthly_page.dart';
@@ -120,21 +122,22 @@ class _AttendancePageState extends State<AttendancePage> {
   }
 
   Widget GetRecordTime(AttendanceRecord? Obj_Record, String str_Empty) {
-    if (Obj_Record == null) return Text(str_Empty);
+    if (Obj_Record == null) return AppText(str_Empty);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 12),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
+          AppText(
             Obj_Record.DisplayTime.replaceFirst(' ', '\n'),
             style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
           ),
           if (Obj_Record.IsEdited) ...[
             const SizedBox(height: 4),
-            Text(
-              '수정됨 (기존시간 ${Obj_Record.OriginalDisplayTime})',
+            AppText(
+              'message.edited_original',
+              Parameters: {'time': Obj_Record.OriginalDisplayTime},
               style: TextStyle(
                 fontSize: 12,
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -158,7 +161,7 @@ class _AttendancePageState extends State<AttendancePage> {
             Row(
               children: [
                 Expanded(
-                  child: Text(
+                  child: AppText(
                     '${Int_Index + 1}. ${Obj_Row.Name}',
                     style: const TextStyle(
                       fontSize: 18,
@@ -167,7 +170,10 @@ class _AttendancePageState extends State<AttendancePage> {
                   ),
                 ),
                 IconButton(
-                  tooltip: '${Obj_Row.Name} 출퇴근 시간 수정',
+                  tooltip: AppLanguage.GetText(
+                    'message.edit_attendance_times_for',
+                    {'name': Obj_Row.Name},
+                  ),
                   onPressed: _bool_Loading || obj_Session == null
                       ? null
                       : () => ShowEdit(obj_Session),
@@ -175,7 +181,7 @@ class _AttendancePageState extends State<AttendancePage> {
                 ),
               ],
             ),
-            Text(
+            AppText(
               Obj_Row.Status,
               style: TextStyle(
                 fontWeight: FontWeight.bold,
@@ -197,7 +203,7 @@ class _AttendancePageState extends State<AttendancePage> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('출근시간'),
+                          const AppText('message.clock_in_time'),
                           GetRecordTime(obj_Session?.CheckIn, '출근 기록 없음'),
                         ],
                       ),
@@ -207,7 +213,7 @@ class _AttendancePageState extends State<AttendancePage> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('퇴근시간'),
+                          const AppText('message.clock_out_time'),
                           GetRecordTime(obj_Session?.CheckOut, '—'),
                         ],
                       ),
@@ -227,7 +233,7 @@ class _AttendancePageState extends State<AttendancePage> {
     final list_Rows = GetRows();
     return Scaffold(
       appBar: AppBar(
-        title: const Text('출퇴근 내역'),
+        title: const AppText('message.attendance_history'),
         actions: [
           TextButton(
             onPressed: () => Navigator.push(
@@ -236,10 +242,10 @@ class _AttendancePageState extends State<AttendancePage> {
                 builder: (_) => AttendanceMonthlyPage(Store: widget.Store),
               ),
             ),
-            child: const Text('월별 내역'),
+            child: const AppText('message.monthly_history'),
           ),
           IconButton(
-            tooltip: '새로고침',
+            tooltip: AppLanguage.GetText('message.refresh'),
             onPressed: _bool_Loading ? null : GetRecords,
             icon: const Icon(Icons.refresh),
           ),
@@ -255,13 +261,13 @@ class _AttendancePageState extends State<AttendancePage> {
                   OutlinedButton.icon(
                     onPressed: ShowPeriod,
                     icon: const Icon(Icons.date_range),
-                    label: Text(
+                    label: AppText(
                       '${GetDate(_obj_Period.start)} ~ ${GetDate(_obj_Period.end)}',
                     ),
                   ),
                   TextField(
-                    decoration: const InputDecoration(
-                      labelText: '이름 검색',
+                    decoration: InputDecoration(
+                      labelText: AppLanguage.GetText('message.search_by_name'),
                       prefixIcon: Icon(Icons.search),
                     ),
                     onChanged: (str_Name) =>
@@ -272,7 +278,7 @@ class _AttendancePageState extends State<AttendancePage> {
                     children: ['전체', '출근 전', '근무중', '퇴근']
                         .map(
                           (str_Status) => ChoiceChip(
-                            label: Text(str_Status),
+                            label: AppText(str_Status),
                             selected: _str_Status == str_Status,
                             onSelected: (_) =>
                                 setState(() => _str_Status = str_Status),
@@ -280,8 +286,8 @@ class _AttendancePageState extends State<AttendancePage> {
                         )
                         .toList(),
                   ),
-                  const Text(
-                    '출근 전: 선택 기간에 근무 기록이 없는 등록자\n한국 시간 기준',
+                  const AppText(
+                    'message.not_clocked_in_registered_people_with_no',
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 12),
                   ),
@@ -292,14 +298,14 @@ class _AttendancePageState extends State<AttendancePage> {
             if (_str_Error != null)
               Padding(
                 padding: const EdgeInsets.all(16),
-                child: Text(_str_Error!),
+                child: AppText(_str_Error!),
               ),
             for (int int_Index = 0; int_Index < list_Rows.length; int_Index++)
               GetHistoryCard(list_Rows[int_Index], int_Index),
             if (list_Rows.isEmpty && !_bool_Loading && _str_Error == null)
               const Padding(
                 padding: EdgeInsets.all(24),
-                child: Text('검색 조건에 맞는 내역이 없습니다.'),
+                child: AppText('message.no_matching_records'),
               ),
           ],
         ),
@@ -402,25 +408,35 @@ class _AttendanceEditDialogState extends State<AttendanceEditDialog> {
   Widget build(BuildContext Obj_Context) => PopScope(
     canPop: !_bool_Saving,
     child: AlertDialog(
-      title: Text('${widget.Session.First.Name} 출퇴근 수정'),
+      title: AppText(
+        'message.edit_attendance_for',
+        Parameters: {'name': widget.Session.First.Name},
+      ),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text('한국 시간 기준으로 수정합니다.'),
+            const AppText('message.edit_times_in_korea_standard_time'),
             if (_dt_CheckIn != null)
               TextButton(
                 onPressed: _bool_Saving ? null : () => ShowTime(true),
-                child: Text('출근  ${GetTime(_dt_CheckIn!)}'),
+                child: AppText(
+                  'message.clock_in_2',
+                  Parameters: {'time': GetTime(_dt_CheckIn!)},
+                ),
               ),
             if (_dt_CheckOut != null)
               TextButton(
                 onPressed: _bool_Saving ? null : () => ShowTime(false),
-                child: Text('퇴근  ${GetTime(_dt_CheckOut!)}'),
+                child: AppText(
+                  'message.clock_out_2',
+                  Parameters: {'time': GetTime(_dt_CheckOut!)},
+                ),
               ),
-            if (_dt_CheckOut == null) const Text('근무중 · 퇴근 기록 없음'),
+            if (_dt_CheckOut == null)
+              const AppText('message.working_no_clock_out_record'),
             if (_str_Error != null)
-              Text(
+              AppText(
                 _str_Error!,
                 style: TextStyle(color: Theme.of(context).colorScheme.error),
               ),
@@ -430,11 +446,11 @@ class _AttendanceEditDialogState extends State<AttendanceEditDialog> {
       actions: [
         TextButton(
           onPressed: _bool_Saving ? null : () => Navigator.pop(context),
-          child: const Text('취소'),
+          child: const AppText('message.cancel'),
         ),
         FilledButton(
           onPressed: _bool_Saving ? null : SetChanges,
-          child: Text(_bool_Saving ? '저장 중' : '저장'),
+          child: AppText(_bool_Saving ? '저장 중' : '저장'),
         ),
       ],
     ),

@@ -4,22 +4,39 @@ import 'dart:typed_data';
 import 'package:excel/excel.dart';
 
 import 'attendance_summary.dart';
+import '../../common/app_language.dart';
 
 class AttendanceExcelRequest {
-  const AttendanceExcelRequest(this.Month, this.Summaries);
+  const AttendanceExcelRequest(
+    this.Month,
+    this.Summaries, {
+    this.LanguagePack = const {},
+  });
   final DateTime Month;
   final List<AttendanceSummary> Summaries;
+  final Map<String, String> LanguagePack;
 }
 
 class AttendanceExcel {
-  static String GetFileName(DateTime Dt_Month) =>
-      '근무내역_${Dt_Month.year}년_${Dt_Month.month.toString().padLeft(2, '0')}월.xlsx';
+  static String GetFileName(DateTime Dt_Month) => AppLanguage.GetText(
+    'message.work_records_xlsx',
+    {'year': Dt_Month.year, 'month': Dt_Month.month.toString().padLeft(2, '0')},
+  );
 
   // 앱의 월별 집계 스냅샷을 저장합니다. 시간은 반올림 전 숫자로 보존합니다.
   static Uint8List GetBytes(AttendanceExcelRequest Obj_Request) {
+    String GetText(
+      String Str_Value, [
+      Map<String, Object?> Dic_Parameters = const {},
+    ]) => AppLanguage.ConvertText(
+      Str_Value,
+      Obj_Request.LanguagePack,
+      Dic_Parameters,
+    );
     final obj_Excel = Excel.createExcel();
-    obj_Excel.rename('Sheet1', '월별 근무내역');
-    final obj_Sheet = obj_Excel['월별 근무내역'];
+    final str_Sheet = GetText('message.monthly_work_records');
+    obj_Excel.rename('Sheet1', str_Sheet);
+    final obj_Sheet = obj_Excel[str_Sheet];
     final dt_Month = DateTime.utc(
       Obj_Request.Month.year,
       Obj_Request.Month.month,
@@ -79,7 +96,12 @@ class AttendanceExcel {
       0,
       0,
       17,
-      TextCellValue('${dt_Month.year}년 ${dt_Month.month}월 근무내역'),
+      TextCellValue(
+        GetText('message.work_records_for', {
+          'year': dt_Month.year,
+          'month': dt_Month.month,
+        }),
+      ),
       CellStyle(bold: true, fontSize: 20, fontFamily: '맑은 고딕'),
     );
     SetMerged(
@@ -87,7 +109,9 @@ class AttendanceExcel {
       0,
       1,
       17,
-      TextCellValue('한국 시간 · 자정 기준 날짜 분할 · 야간 22:00~06:00 · 퇴근 완료 기록만 합산'),
+      TextCellValue(
+        GetText('message.korea_standard_time_days_split_at_midnight'),
+      ),
       CellStyle(fontSize: 11, fontFamily: '맑은 고딕'),
     );
     SetMerged(
@@ -95,7 +119,9 @@ class AttendanceExcel {
       0,
       2,
       17,
-      TextCellValue('시간 단위: 시간 / 표시: 소수 둘째 자리 / 총 근무시간에 야간 포함 / 내보낸 시점의 집계값'),
+      TextCellValue(
+        GetText('message.unit_hours_2_decimal_places_total_includes'),
+      ),
       CellStyle(fontSize: 11, fontFamily: '맑은 고딕'),
     );
     obj_Sheet.setRowHeight(0, 36);
@@ -108,7 +134,7 @@ class AttendanceExcel {
         4,
         int_Column,
         TextCellValue(
-          ['일', '월', '화', '수', '목', '금', '토'][(int_Column - 1) % 7],
+          GetText(['일', '월', '화', '수', '목', '금', '토'][(int_Column - 1) % 7]),
         ),
         obj_Header,
       );
@@ -125,7 +151,7 @@ class AttendanceExcel {
         obj_Label.key,
         4 + int_Rows,
         obj_Label.key,
-        TextCellValue(obj_Label.value),
+        TextCellValue(GetText(obj_Label.value)),
         obj_Header,
       );
     }
@@ -210,7 +236,9 @@ class AttendanceExcel {
         0,
         int_Start,
         17,
-        TextCellValue('등록자 및 해당 월의 완료된 근무내역이 없습니다.'),
+        TextCellValue(
+          GetText('message.no_registered_people_or_completed_work_sessions'),
+        ),
         obj_Header,
       );
     }

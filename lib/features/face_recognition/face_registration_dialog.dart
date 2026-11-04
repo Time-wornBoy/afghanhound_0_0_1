@@ -3,6 +3,8 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../../common/app_language.dart';
+
 class FaceRegistrationRequest {
   const FaceRegistrationRequest(
     this.UserID,
@@ -45,23 +47,23 @@ class _FaceRegistrationDialogState extends State<FaceRegistrationDialog> {
 
   @override
   Widget build(BuildContext Obj_Context) => AlertDialog(
-    title: const Text('얼굴 등록'),
+    title: const AppText('message.register_face'),
     content: SingleChildScrollView(
       child: Form(
         key: _obj_FormKey,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text(
-              '정면·왼쪽·오른쪽을 차례로 촬영합니다. 안내에 따라 고개를 조금씩 돌려 주세요. 세 장을 모두 촬영한 뒤 이 휴대폰에 저장합니다.',
-            ),
+            const AppText('message.capture_front_left_and_right_views_turn'),
             TextFormField(
               controller: _obj_NameController,
               maxLength: 80,
-              decoration: const InputDecoration(labelText: '이름'),
+              decoration: InputDecoration(
+                labelText: AppLanguage.GetText('person.name'),
+              ),
               validator: (str_Value) =>
                   str_Value == null || str_Value.trim().isEmpty
-                  ? '이름을 입력해 주세요.'
+                  ? AppLanguage.GetText('message.please_enter_a_name')
                   : null,
             ),
           ],
@@ -71,7 +73,7 @@ class _FaceRegistrationDialogState extends State<FaceRegistrationDialog> {
     actions: [
       TextButton(
         onPressed: () => Navigator.pop(Obj_Context),
-        child: const Text('취소'),
+        child: const AppText('message.cancel'),
       ),
       FilledButton(
         onPressed: () {
@@ -85,7 +87,7 @@ class _FaceRegistrationDialogState extends State<FaceRegistrationDialog> {
             );
           }
         },
-        child: const Text('등록 준비'),
+        child: const AppText('message.begin_registration'),
       ),
     ],
   );

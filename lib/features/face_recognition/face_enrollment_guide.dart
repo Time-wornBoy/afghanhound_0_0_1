@@ -1,6 +1,8 @@
 // ignore_for_file: non_constant_identifier_names
 import 'package:flutter/material.dart';
 
+import '../../common/app_language.dart';
+
 import 'face_enrollment.dart';
 
 class FaceEnrollmentGuide extends StatelessWidget {
@@ -58,12 +60,16 @@ class FaceEnrollmentGuide extends StatelessWidget {
                                   : Colors.white38,
                             ),
                           ),
-                          child: Text(
-                            '${const ['정면', '왼쪽', '오른쪽'][int_Index]} ${int_Index < Enrollment.Count
-                                ? '완료'
-                                : int_Index == Enrollment.Count
-                                ? '촬영 중'
-                                : '대기'}',
+                          child: AppText(
+                            'enrollment.pose_status',
+                            Parameters: {
+                              'direction': const ['정면', '왼쪽', '오른쪽'][int_Index],
+                              'state': int_Index < Enrollment.Count
+                                  ? '완료'
+                                  : int_Index == Enrollment.Count
+                                  ? '촬영 중'
+                                  : '대기',
+                            },
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               color: int_Index < Enrollment.Count
@@ -103,10 +109,12 @@ class FaceEnrollmentGuide extends StatelessWidget {
                                 color: obj_Color,
                                 backgroundColor: Colors.white24,
                                 strokeWidth: 4,
-                                semanticsLabel: '촬영 자세 유지 진행률',
+                                semanticsLabel: AppLanguage.GetText(
+                                  'message.progress_while_holding_your_pose',
+                                ),
                               ),
                             ),
-                            Text(
+                            AppText(
                               Enrollment.IsComplete ? '완료' : '$str_Time초',
                               style: const TextStyle(
                                 color: Colors.white,
@@ -122,7 +130,7 @@ class FaceEnrollmentGuide extends StatelessWidget {
                           mainAxisSize: MainAxisSize.min,
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
+                            AppText(
                               Enrollment.IsComplete
                                   ? '촬영 완료'
                                   : Enrollment.Progress >= 1
@@ -138,7 +146,7 @@ class FaceEnrollmentGuide extends StatelessWidget {
                               ),
                             ),
                             const SizedBox(height: 4),
-                            Text(
+                            AppText(
                               Status,
                               style: const TextStyle(
                                 color: Colors.white,

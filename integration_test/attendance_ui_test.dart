@@ -6,9 +6,37 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:afghanhound_0_0_1/main.dart';
+import 'package:afghanhound_0_0_1/common/app_language.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  testWidgets('Language menu persists on Android without changing attendance', (
+    obj_Tester,
+  ) async {
+    await AppLanguage.Initialize();
+    final str_Original = AppLanguage.LocaleValue.value.languageCode;
+    addTearDown(() => AppLanguage.SetLanguage(str_Original));
+    await obj_Tester.pumpWidget(const MyApp());
+    await obj_Tester.pumpAndSettle();
+    await obj_Tester.tap(find.byIcon(Icons.language));
+    await obj_Tester.pumpAndSettle();
+    await obj_Tester.tap(find.text('English'));
+    await obj_Tester.pumpAndSettle();
+    expect(find.text('Attendance Check'), findsOneWidget);
+    expect(find.text('Start'), findsOneWidget);
+    await obj_Tester.pumpWidget(const SizedBox());
+    await AppLanguage.Initialize();
+    await obj_Tester.pumpWidget(const MyApp());
+    await obj_Tester.pumpAndSettle();
+    expect(find.text('Start'), findsOneWidget);
+    await obj_Tester.tap(find.byIcon(Icons.language));
+    await obj_Tester.pumpAndSettle();
+    await obj_Tester.tap(find.text('한국어'));
+    await obj_Tester.pumpAndSettle();
+    expect(find.text('체크하기'), findsOneWidget);
+    expect(find.byType(CameraPreview), findsNothing);
+    expect(obj_Tester.takeException(), isNull);
+  });
   testWidgets(
     'Intro starts Android camera and history returns to live preview',
     (WidgetTester Obj_Tester) async {

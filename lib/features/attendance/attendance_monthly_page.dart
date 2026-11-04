@@ -1,5 +1,8 @@
 // ignore_for_file: non_constant_identifier_names
 import 'package:flutter/material.dart';
+
+import '../../common/app_language.dart';
+
 import 'package:flutter/foundation.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:share_plus/share_plus.dart';
@@ -30,6 +33,7 @@ class _AttendanceMonthlyPageState extends State<AttendanceMonthlyPage> {
     final obj_Request = AttendanceExcelRequest(
       dt_Month,
       AttendanceSummary.GetSummary(_list_Sessions, _dic_People, dt_Month),
+      LanguagePack: AppLanguage.GetPack(),
     );
     final obj_Box = context.findRenderObject() as RenderBox?;
     final obj_Origin = obj_Box == null
@@ -55,18 +59,26 @@ class _AttendanceMonthlyPageState extends State<AttendanceMonthlyPage> {
           fileName: str_FileName,
           bytes: list_Bytes,
           mimeType: str_Mime,
-          dialogTitle: '월별 근무내역 저장',
+          dialogTitle: AppLanguage.GetText('message.save_monthly_work_records'),
         );
         if (mounted && obj_URI != null) {
-          ScaffoldMessenger.of(context)
-              .showSnackBar(SnackBar(content: Text('$str_FileName 저장했습니다.')));
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: AppText(
+                'message.saved',
+                Parameters: {'file': str_FileName},
+              ),
+            ),
+          );
         }
       }
     } catch (obj_Error) {
       debugPrint('Excel export failed: $obj_Error');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Excel 내보내기에 실패했습니다. 다시 시도해 주세요.')),
+          const SnackBar(
+            content: AppText('message.excel_export_failed_please_try_again'),
+          ),
         );
       }
     } finally {
@@ -118,7 +130,7 @@ class _AttendanceMonthlyPageState extends State<AttendanceMonthlyPage> {
               int_Columns,
               (int_Index) => Expanded(
                 child: Center(
-                  child: Text(
+                  child: AppText(
                     ['일', '월', '화', '수', '목', '금', '토'][int_Index % 7],
                   ),
                 ),
@@ -149,7 +161,7 @@ class _AttendanceMonthlyPageState extends State<AttendanceMonthlyPage> {
                           ? const SizedBox.shrink()
                           : Column(
                               children: [
-                                Text(
+                                AppText(
                                   '$int_Day',
                                   style: TextStyle(
                                     fontSize: 12,
@@ -161,7 +173,7 @@ class _AttendanceMonthlyPageState extends State<AttendanceMonthlyPage> {
                                   ),
                                 ),
                                 if (Obj_Summary != null)
-                                  Text(
+                                  AppText(
                                     AttendanceSummary.GetHours(
                                       Obj_Summary.DailySeconds[int_Day] ?? 0,
                                     ),
@@ -191,10 +203,10 @@ class _AttendanceMonthlyPageState extends State<AttendanceMonthlyPage> {
     );
     return Scaffold(
       appBar: AppBar(
-        title: const Text('이전 월 근무내역'),
+        title: const AppText('message.previous_months'),
         actions: [
           IconButton(
-            tooltip: '새로고침',
+            tooltip: AppLanguage.GetText('message.refresh'),
             onPressed: _bool_Loading || _bool_Exporting ? null : GetRecords,
             icon: const Icon(Icons.refresh),
           ),
@@ -209,14 +221,20 @@ class _AttendanceMonthlyPageState extends State<AttendanceMonthlyPage> {
                 spacing: 12,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  const Text('조회 월'),
+                  const AppText('message.month'),
                   DropdownButton<DateTime>(
                     value: _dt_Month,
                     items: _list_Months
                         .map(
                           (dt_Month) => DropdownMenuItem(
                             value: dt_Month,
-                            child: Text('${dt_Month.year}년 ${dt_Month.month}월'),
+                            child: AppText(
+                              'date.year_month',
+                              Parameters: {
+                                'year': dt_Month.year,
+                                'month': dt_Month.month,
+                              },
+                            ),
                           ),
                         )
                         .toList(),
@@ -229,19 +247,25 @@ class _AttendanceMonthlyPageState extends State<AttendanceMonthlyPage> {
                           },
                   ),
                   PopupMenuButton<bool>(
-                    tooltip: 'Excel 내보내기',
+                    tooltip: AppLanguage.GetText('message.export_excel'),
                     enabled:
                         !_bool_Loading &&
                         !_bool_Exporting &&
                         _str_Error == null,
                     onSelected: SetExport,
                     itemBuilder: (_) => const [
-                      PopupMenuItem(value: false, child: Text('기기에 저장')),
-                      PopupMenuItem(value: true, child: Text('공유')),
+                      PopupMenuItem(
+                        value: false,
+                        child: AppText('message.save_to_device'),
+                      ),
+                      PopupMenuItem(
+                        value: true,
+                        child: AppText('message.share'),
+                      ),
                     ],
                     child: Chip(
                       avatar: const Icon(Icons.file_download_outlined),
-                      label: Text(
+                      label: AppText(
                         _bool_Exporting ? 'Excel 만드는 중…' : 'Excel 내보내기',
                       ),
                     ),
@@ -251,8 +275,8 @@ class _AttendanceMonthlyPageState extends State<AttendanceMonthlyPage> {
             ),
             const Padding(
               padding: EdgeInsets.symmetric(horizontal: 16),
-              child: Text(
-                '이전 3개월 · 한국 시간 기준\n퇴근 완료 기록만 합산 · 야간 22:00~06:00\n날짜 아래 근무시간 표시 (시간 단위, 소수 둘째 자리)',
+              child: AppText(
+                'message.previous_3_months_korea_standard_time_completed',
                 textAlign: TextAlign.center,
               ),
             ),
@@ -261,12 +285,12 @@ class _AttendanceMonthlyPageState extends State<AttendanceMonthlyPage> {
             if (_str_Error != null)
               Padding(
                 padding: const EdgeInsets.all(12),
-                child: Text(_str_Error!),
+                child: AppText(_str_Error!),
               ),
             if (list_Summaries.isEmpty && !_bool_Loading && _str_Error == null)
               const Padding(
                 padding: EdgeInsets.all(24),
-                child: Text('월별 근무내역이 없습니다.'),
+                child: AppText('message.no_monthly_work_records'),
               ),
             for (final obj_Summary in list_Summaries)
               Card(
@@ -290,12 +314,25 @@ class _AttendanceMonthlyPageState extends State<AttendanceMonthlyPage> {
                         spacing: 24,
                         runSpacing: 8,
                         children: [
-                          Text('총 근무일  ${obj_Summary.WorkDays}일'),
-                          Text(
-                            '총 근무시간  ${AttendanceSummary.GetHours(obj_Summary.TotalSeconds)}시간',
+                          AppText(
+                            'message.days_worked',
+                            Parameters: {'days': obj_Summary.WorkDays},
                           ),
-                          Text(
-                            '야간근무시간  ${AttendanceSummary.GetHours(obj_Summary.NightSeconds)}시간',
+                          AppText(
+                            'message.total_hours',
+                            Parameters: {
+                              'hours': AttendanceSummary.GetHours(
+                                obj_Summary.TotalSeconds,
+                              ),
+                            },
+                          ),
+                          AppText(
+                            'message.night_hours',
+                            Parameters: {
+                              'hours': AttendanceSummary.GetHours(
+                                obj_Summary.NightSeconds,
+                              ),
+                            },
                           ),
                         ],
                       ),

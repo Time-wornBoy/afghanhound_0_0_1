@@ -261,7 +261,7 @@ class FaceRecognitionService {
     )) {
       throw StateError('사용자 고유 키가 중복되었습니다. 등록을 다시 시작해 주세요.');
     }
-    if (_list_Profiles.length >= 100) throw StateError('시험용 등록 한도는 100명입니다.');
+    if (_list_Profiles.length >= 100) throw StateError('등록 한도는 100명입니다.');
     for (final List<double> list_Sample in Obj_Profile.Embeddings) {
       ValidateSampleOwner(list_Sample, _list_Profiles);
     }

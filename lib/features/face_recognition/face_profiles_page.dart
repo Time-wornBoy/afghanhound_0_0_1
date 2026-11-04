@@ -1,6 +1,8 @@
 // ignore_for_file: non_constant_identifier_names
 import 'package:flutter/material.dart';
 
+import '../../common/app_language.dart';
+
 import 'face_profile.dart';
 import 'face_recognition_service.dart';
 import 'face_registration_dialog.dart';
@@ -18,16 +20,19 @@ class _FaceProfilesPageState extends State<FaceProfilesPage> {
     final bool? bool_Confirmed = await showDialog<bool>(
       context: context,
       builder: (obj_Context) => AlertDialog(
-        title: const Text('등록 삭제'),
-        content: Text('${Obj_Profile.Name}님의 얼굴 등록을 삭제하시겠습니까?'),
+        title: const AppText('message.delete_registration'),
+        content: AppText(
+          'message.delete_s_face_registration',
+          Parameters: {'name': Obj_Profile.Name},
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(obj_Context, false),
-            child: const Text('취소'),
+            child: const AppText('message.cancel'),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(obj_Context, true),
-            child: const Text('삭제'),
+            child: const AppText('message.delete'),
           ),
         ],
       ),
@@ -40,7 +45,9 @@ class _FaceProfilesPageState extends State<FaceProfilesPage> {
       debugPrint('Profile deletion failed: ${obj_Error.runtimeType}');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('삭제하지 못했습니다. 다시 시도해 주세요.')),
+          const SnackBar(
+            content: AppText('message.could_not_delete_please_try_again'),
+          ),
         );
       }
     } finally {
@@ -52,16 +59,19 @@ class _FaceProfilesPageState extends State<FaceProfilesPage> {
     final bool? bool_Confirmed = await showDialog<bool>(
       context: context,
       builder: (obj_Context) => AlertDialog(
-        title: const Text('샘플 삭제'),
-        content: Text('${Obj_Profile.Name}님의 샘플 ${int_Index + 1}을 삭제하시겠습니까?'),
+        title: const AppText('message.delete_sample'),
+        content: AppText(
+          'message.delete_sample_for',
+          Parameters: {'name': Obj_Profile.Name, 'number': int_Index + 1},
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(obj_Context, false),
-            child: const Text('취소'),
+            child: const AppText('message.cancel'),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(obj_Context, true),
-            child: const Text('삭제'),
+            child: const AppText('message.delete'),
           ),
         ],
       ),
@@ -73,7 +83,9 @@ class _FaceProfilesPageState extends State<FaceProfilesPage> {
     } catch (obj_Error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('샘플을 삭제하지 못했습니다. 다시 시도해 주세요.')),
+          const SnackBar(
+            content: AppText('message.could_not_delete_the_sample_please_try'),
+          ),
         );
       }
     } finally {
@@ -85,9 +97,9 @@ class _FaceProfilesPageState extends State<FaceProfilesPage> {
   Widget build(BuildContext Obj_Context) {
     final List<FaceProfile> list_Profiles = widget.Service.GetProfiles();
     return Scaffold(
-      appBar: AppBar(title: const Text('등록 목록')),
+      appBar: AppBar(title: const AppText('message.registered_people')),
       body: list_Profiles.isEmpty
-          ? const Center(child: Text('등록된 사람이 없습니다.'))
+          ? const Center(child: AppText('message.no_one_is_registered'))
           : ListView.builder(
               itemCount: list_Profiles.length,
               itemBuilder: (obj_Context, int_Index) {
@@ -95,11 +107,15 @@ class _FaceProfilesPageState extends State<FaceProfilesPage> {
                 return ExpansionTile(
                   key: ValueKey(obj_Profile.UserID),
                   title: Text(obj_Profile.Name),
-                  subtitle: Text(
-                    '샘플 ${obj_Profile.Embeddings.length}/${FaceProfile.int_MaximumSamples}개',
+                  subtitle: AppText(
+                    'message.samples',
+                    Parameters: {
+                      'count': obj_Profile.Embeddings.length,
+                      'maximum': FaceProfile.int_MaximumSamples,
+                    },
                   ),
                   trailing: IconButton(
-                    tooltip: '등록 삭제',
+                    tooltip: AppLanguage.GetText('message.delete_registration'),
                     onPressed: _bool_Deleting
                         ? null
                         : () => DeleteProfile(obj_Profile),
@@ -109,8 +125,8 @@ class _FaceProfilesPageState extends State<FaceProfilesPage> {
                     if (!obj_Profile.HasAllModels)
                       const Padding(
                         padding: EdgeInsets.all(8),
-                        child: Text(
-                          '기존 모델로 등록된 얼굴입니다. 샘플을 추가하면 새 모델에서도 비교할 수 있습니다. 5개가 찼다면 샘플 하나를 삭제한 뒤 추가해 주세요.',
+                        child: AppText(
+                          'message.this_face_was_registered_with_an_older',
                         ),
                       ),
                     TextButton.icon(
@@ -128,7 +144,7 @@ class _FaceProfilesPageState extends State<FaceProfilesPage> {
                               ),
                             ),
                       icon: const Icon(Icons.add_a_photo_outlined),
-                      label: const Text('얼굴 샘플 추가'),
+                      label: const AppText('message.add_face_sample'),
                     ),
                     for (
                       int int_Index = 0;
@@ -137,9 +153,15 @@ class _FaceProfilesPageState extends State<FaceProfilesPage> {
                     )
                       ListTile(
                         dense: true,
-                        title: Text('샘플 ${int_Index + 1}'),
+                        title: AppText(
+                          'message.sample',
+                          Parameters: {'number': int_Index + 1},
+                        ),
                         trailing: IconButton(
-                          tooltip: '샘플 ${int_Index + 1} 삭제',
+                          tooltip: AppLanguage.GetText(
+                            'message.delete_sample_2',
+                            {'number': int_Index + 1},
+                          ),
                           icon: const Icon(Icons.remove_circle_outline),
                           onPressed:
                               _bool_Deleting ||
@@ -151,7 +173,9 @@ class _FaceProfilesPageState extends State<FaceProfilesPage> {
                     if (obj_Profile.Embeddings.length == 1)
                       const Padding(
                         padding: EdgeInsets.all(8),
-                        child: Text('마지막 샘플은 등록 삭제로 지울 수 있습니다.'),
+                        child: AppText(
+                          'message.delete_the_registration_to_remove_the_final',
+                        ),
                       ),
                   ],
                 );
