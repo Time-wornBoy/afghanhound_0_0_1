@@ -2,10 +2,12 @@
 import 'package:flutter/material.dart';
 
 import '../../common/app_language.dart';
+import '../../common/admin_pin.dart';
 
 import 'attendance_store.dart';
 import 'attendance_summary.dart';
 import 'attendance_monthly_page.dart';
+import 'attendance_manual_dialog.dart';
 
 class AttendancePage extends StatefulWidget {
   const AttendancePage({
@@ -50,7 +52,11 @@ class _AttendancePageState extends State<AttendancePage> {
               obj_Row.Name.toLowerCase().contains(
                 _str_Name.trim().toLowerCase(),
               ) &&
-              (_str_Status == '전체' || obj_Row.Status == _str_Status),
+              (_str_Status == '전체' ||
+                  obj_Row.Status == _str_Status ||
+                  (_str_Status == 'manual.missing_filter' &&
+                      obj_Row.Session?.CheckIn != null &&
+                      obj_Row.Session?.CheckOut == null)),
         )
         .toList();
   }
@@ -121,6 +127,20 @@ class _AttendancePageState extends State<AttendancePage> {
     if (mounted && bool_Saved == true) await GetRecords();
   }
 
+  Future<void> ShowManual({AttendanceSession? Session}) async {
+    if (!await AdminPIN.ShowVerification(context) || !mounted) return;
+    final bool? bool_Saved = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => AttendanceManualDialog(
+        Store: widget.Store,
+        People: _dic_People,
+        Session: Session,
+      ),
+    );
+    if (mounted && bool_Saved == true) await GetRecords();
+  }
+
   Widget GetRecordTime(AttendanceRecord? Obj_Record, String str_Empty) {
     if (Obj_Record == null) return AppText(str_Empty);
     return Padding(
@@ -142,6 +162,19 @@ class _AttendancePageState extends State<AttendancePage> {
                 fontSize: 12,
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
+            ),
+          ],
+          if (Obj_Record.IsManual) ...[
+            const SizedBox(height: 4),
+            AppText(
+              'manual.audit',
+              Parameters: {
+                'reason': Obj_Record.ManualReason!,
+                'time': AttendanceRecord.GetDisplayTime(
+                  Obj_Record.EnteredAtUTC!,
+                ),
+              },
+              style: const TextStyle(fontSize: 12),
             ),
           ],
         ],
@@ -190,6 +223,27 @@ class _AttendancePageState extends State<AttendancePage> {
                     : Colors.indigo.shade700,
               ),
             ),
+            if (obj_Session?.CheckIn != null &&
+                obj_Session?.CheckOut == null) ...[
+              AppText(
+                'manual.missing_notice',
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.error,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              if (_dic_People.containsKey(obj_Session!.First.UserID))
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    onPressed: _bool_Loading
+                        ? null
+                        : () => ShowManual(Session: obj_Session),
+                    icon: const Icon(Icons.add),
+                    label: const AppText('manual.add_checkout'),
+                  ),
+                ),
+            ],
             LayoutBuilder(
               builder: (obj_Context, obj_Constraints) {
                 final double dbl_Width = obj_Constraints.maxWidth >= 500
@@ -258,6 +312,13 @@ class _AttendancePageState extends State<AttendancePage> {
               padding: const EdgeInsets.all(12),
               child: Column(
                 children: [
+                  FilledButton.icon(
+                    onPressed: _bool_Loading || _dic_People.isEmpty
+                        ? null
+                        : () => ShowManual(),
+                    icon: const Icon(Icons.add),
+                    label: const AppText('manual.title'),
+                  ),
                   OutlinedButton.icon(
                     onPressed: ShowPeriod,
                     icon: const Icon(Icons.date_range),
@@ -275,16 +336,17 @@ class _AttendancePageState extends State<AttendancePage> {
                   ),
                   Wrap(
                     spacing: 8,
-                    children: ['전체', '출근 전', '근무중', '퇴근']
-                        .map(
-                          (str_Status) => ChoiceChip(
-                            label: AppText(str_Status),
-                            selected: _str_Status == str_Status,
-                            onSelected: (_) =>
-                                setState(() => _str_Status = str_Status),
-                          ),
-                        )
-                        .toList(),
+                    children:
+                        ['전체', '출근 전', '근무중', '퇴근', 'manual.missing_filter']
+                            .map(
+                              (str_Status) => ChoiceChip(
+                                label: AppText(str_Status),
+                                selected: _str_Status == str_Status,
+                                onSelected: (_) =>
+                                    setState(() => _str_Status = str_Status),
+                              ),
+                            )
+                            .toList(),
                   ),
                   const AppText(
                     'message.not_clocked_in_registered_people_with_no',

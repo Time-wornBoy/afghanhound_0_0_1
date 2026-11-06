@@ -58,6 +58,7 @@ class FaceSamplePolicy {
     return FaceProfile(
       UserID: Obj_Profile.UserID,
       Name: Obj_Profile.Name,
+      IsActive: Obj_Profile.IsActive,
       Embeddings: Obj_Profile.Embeddings,
       ExtraEmbeddings: Obj_Profile.ExtraEmbeddings,
       Usage: list_Usage,

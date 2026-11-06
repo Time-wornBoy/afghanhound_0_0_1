@@ -16,6 +16,49 @@ class FaceProfilesPage extends StatefulWidget {
 
 class _FaceProfilesPageState extends State<FaceProfilesPage> {
   bool _bool_Deleting = false;
+  Future<void> SetProfileActive(FaceProfile Obj_Profile) async {
+    final bool bool_Active = !Obj_Profile.IsActive;
+    final bool? bool_Confirmed = await showDialog<bool>(
+      context: context,
+      builder: (obj_Context) => AlertDialog(
+        title: AppText(
+          bool_Active ? 'employee.reactivate' : 'employee.deactivate',
+        ),
+        content: AppText(
+          bool_Active
+              ? 'employee.reactivate_notice'
+              : 'employee.deactivate_notice',
+          Parameters: {'name': Obj_Profile.Name},
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(obj_Context, false),
+            child: const AppText('message.cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(obj_Context, true),
+            child: AppText(
+              bool_Active ? 'employee.reactivate' : 'employee.deactivate',
+            ),
+          ),
+        ],
+      ),
+    );
+    if (bool_Confirmed != true || !mounted) return;
+    setState(() => _bool_Deleting = true);
+    try {
+      await widget.Service.SetProfileActive(Obj_Profile.UserID, bool_Active);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: AppText('employee.save_error')));
+      }
+    } finally {
+      if (mounted) setState(() => _bool_Deleting = false);
+    }
+  }
+
   Future<void> DeleteProfile(FaceProfile Obj_Profile) async {
     final bool? bool_Confirmed = await showDialog<bool>(
       context: context,
@@ -107,12 +150,28 @@ class _FaceProfilesPageState extends State<FaceProfilesPage> {
                 return ExpansionTile(
                   key: ValueKey(obj_Profile.UserID),
                   title: Text(obj_Profile.Name),
-                  subtitle: AppText(
-                    'message.samples',
-                    Parameters: {
-                      'count': obj_Profile.Embeddings.length,
-                      'maximum': FaceProfile.int_MaximumSamples,
-                    },
+                  subtitle: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      AppText(
+                        obj_Profile.IsActive
+                            ? 'employee.active'
+                            : 'employee.inactive',
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          color: obj_Profile.IsActive
+                              ? null
+                              : Theme.of(context).colorScheme.error,
+                        ),
+                      ),
+                      AppText(
+                        'message.samples',
+                        Parameters: {
+                          'count': obj_Profile.Embeddings.length,
+                          'maximum': FaceProfile.int_MaximumSamples,
+                        },
+                      ),
+                    ],
                   ),
                   trailing: IconButton(
                     tooltip: AppLanguage.GetText('message.delete_registration'),
@@ -122,6 +181,21 @@ class _FaceProfilesPageState extends State<FaceProfilesPage> {
                     icon: const Icon(Icons.delete_outline),
                   ),
                   children: [
+                    TextButton.icon(
+                      onPressed: _bool_Deleting
+                          ? null
+                          : () => SetProfileActive(obj_Profile),
+                      icon: Icon(
+                        obj_Profile.IsActive
+                            ? Icons.person_off_outlined
+                            : Icons.person_outline,
+                      ),
+                      label: AppText(
+                        obj_Profile.IsActive
+                            ? 'employee.deactivate'
+                            : 'employee.reactivate',
+                      ),
+                    ),
                     if (!obj_Profile.HasAllModels)
                       const Padding(
                         padding: EdgeInsets.all(8),
@@ -132,6 +206,7 @@ class _FaceProfilesPageState extends State<FaceProfilesPage> {
                     TextButton.icon(
                       onPressed:
                           _bool_Deleting ||
+                              !obj_Profile.IsActive ||
                               obj_Profile.Embeddings.length >=
                                   FaceProfile.int_MaximumSamples
                           ? null

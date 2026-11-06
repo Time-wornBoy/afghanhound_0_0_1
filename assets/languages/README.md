@@ -2,7 +2,7 @@
 
 `ko.json`과 `en.json`은 동일한 고정 키를 사용합니다. 문구를 수정할 때 키는 유지합니다.
 
-화면에서는 `AppText('attendance.check')`를 사용합니다. 이름 등 변수가 필요한 경우 `AppText('message.are_you', Parameters: {'name': str_Name})`처럼 전달합니다. 일반 문자열이 필요한 곳에서는 `AppLanguage.GetText`의 두 번째 인자로 같은 맵을 전달합니다.
+화면에서는 `AppText('pin.submit')`를 사용합니다. 이름 등 변수가 필요한 경우 `AppText('message.are_you', Parameters: {'name': str_Name})`처럼 전달합니다. 일반 문자열이 필요한 곳에서는 `AppLanguage.GetText`의 두 번째 인자로 같은 맵을 전달합니다.
 
 `{name}`, `{time}` 등의 변수 이름은 두 언어에서 같아야 합니다. 이름은 번역하지 않습니다. `mode`, `direction`, `state`, `guide`는 번역 대상 안내 문구에 사용하는 예약 변수입니다.
 

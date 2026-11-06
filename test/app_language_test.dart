@@ -8,7 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:excel/excel.dart';
 import 'package:afghanhound_0_0_1/common/app_language.dart';
-import 'package:afghanhound_0_0_1/main.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:afghanhound_0_0_1/features/attendance/attendance_excel.dart';
 import 'package:afghanhound_0_0_1/features/attendance/attendance_summary.dart';
 
@@ -62,8 +62,8 @@ void main() {
         'Left · Capturing',
       );
       await AppLanguage.SetLanguage('ko');
-      expect(AppLanguage.GetText('attendance.check'), '체크하기');
-      expect(AppLanguage.ConvertText('attendance.check', dic_English), 'Start');
+      expect(AppLanguage.GetText('pin.submit'), '확인');
+      expect(AppLanguage.ConvertText('pin.submit', dic_English), 'Confirm');
       expect(AppLanguage.GetText('unknown.key'), 'unknown.key');
     },
   );
@@ -75,7 +75,7 @@ void main() {
       AppLanguage.LocaleValue.value = const Locale('ko');
       await AppLanguage.Initialize();
       expect(AppLanguage.LocaleValue.value.languageCode, 'en');
-      expect(AppLanguage.GetText('김태윤님 출근되었습니다.'), '김태윤\nClocked in.');
+      expect(AppLanguage.GetText('김태윤님 출근되었습니다.'), '김태윤\nClock-in recorded.');
       expect(AppLanguage.GetText('출근님이 맞습니까?'), 'Are you 출근?');
       expect(
         AppLanguage.GetText('김태윤님\n이미 퇴근 처리되었습니다'),
@@ -99,16 +99,34 @@ void main() {
   testWidgets(
     'Language menu updates the app and built-in material translations',
     (obj_Tester) async {
-      await obj_Tester.pumpWidget(const MyApp());
+      await obj_Tester.pumpWidget(
+        ValueListenableBuilder<Locale>(
+          valueListenable: AppLanguage.LocaleValue,
+          builder: (_, obj_Locale, child) => MaterialApp(
+            locale: obj_Locale,
+            supportedLocales: const [Locale('ko'), Locale('en')],
+            localizationsDelegates: GlobalMaterialLocalizations.delegates,
+            home: const Scaffold(
+              body: Column(
+                children: [
+                  LanguageButton(),
+                  AppText('attendance.title'),
+                  AppText('pin.submit'),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
       await obj_Tester.pumpAndSettle();
       await obj_Tester.tap(find.byIcon(Icons.language));
       await obj_Tester.pumpAndSettle();
       await obj_Tester.tap(find.text('English'));
       await obj_Tester.pumpAndSettle();
       expect(find.text('Attendance Check'), findsOneWidget);
-      expect(find.text('Start'), findsOneWidget);
+      expect(find.text('Confirm'), findsOneWidget);
       expect(
-        MaterialLocalizations.of(obj_Tester.element(find.text('Start')))
+        MaterialLocalizations.of(obj_Tester.element(find.text('Confirm')))
             .cancelButtonLabel,
         'Cancel',
       );
@@ -116,7 +134,7 @@ void main() {
       await obj_Tester.pumpAndSettle();
       await obj_Tester.tap(find.text('한국어'));
       await obj_Tester.pumpAndSettle();
-      expect(find.text('체크하기'), findsOneWidget);
+      expect(find.text('확인'), findsOneWidget);
       expect(obj_Tester.takeException(), isNull);
     },
   );

@@ -276,6 +276,22 @@ class FaceRecognitionService {
     }
   }
 
+  Future<void> SetProfileActive(String Str_UserID, bool bool_Active) async {
+    if (_bool_Writing || _bool_Closed) throw StateError('저장 작업이 진행 중입니다.');
+    final int int_Index = _list_Profiles.indexWhere(
+      (obj_Profile) => obj_Profile.UserID == Str_UserID,
+    );
+    if (int_Index < 0) throw StateError('등록 대상을 찾을 수 없습니다.');
+    final obj_Updated = _list_Profiles[int_Index].SetActive(bool_Active);
+    _bool_Writing = true;
+    try {
+      await _obj_Store.SetProfileActive(Str_UserID, bool_Active);
+      _list_Profiles[int_Index] = obj_Updated;
+    } finally {
+      _bool_Writing = false;
+    }
+  }
+
   Future<void> DeleteProfile(String Str_UserID) async {
     if (_bool_Writing || _bool_Closed) throw StateError('저장 작업이 진행 중입니다.');
     _bool_Writing = true;

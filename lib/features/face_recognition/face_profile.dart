@@ -7,6 +7,7 @@ class FaceProfile {
   FaceProfile({
     required this.UserID,
     required this.Name,
+    this.IsActive = true,
     List<double>? Embedding,
     List<List<double>>? Embeddings,
     Map<String, List<List<double>?>> ExtraEmbeddings = const {},
@@ -31,6 +32,16 @@ class FaceProfile {
   }
   final String UserID;
   final String Name;
+  final bool IsActive;
+
+  FaceProfile SetActive(bool Bool_Active) => FaceProfile(
+    UserID: UserID,
+    Name: Name,
+    IsActive: Bool_Active,
+    Embeddings: Embeddings,
+    ExtraEmbeddings: ExtraEmbeddings,
+    Usage: Usage,
+  );
   static const int int_MaximumSamples = 5;
   final List<List<double>> Embeddings;
   final Map<String, List<List<double>?>> ExtraEmbeddings;
@@ -100,6 +111,7 @@ class FaceProfile {
     UserID: UserID,
     Name: Name,
     Embeddings: [...Embeddings, List_Embedding],
+    IsActive: IsActive,
     Usage: [...Usage, const FaceSampleUsage()],
     ExtraEmbeddings: {
       for (final obj_Model in FaceModel.All.where(
@@ -126,6 +138,7 @@ class FaceProfile {
         for (int int_Index = 0; int_Index < Usage.length; int_Index++)
           if (int_Index != Int_Index) Usage[int_Index],
       ],
+      IsActive: IsActive,
       Embeddings: [
         for (int int_Index = 0; int_Index < Embeddings.length; int_Index++)
           if (int_Index != Int_Index) Embeddings[int_Index],
@@ -143,6 +156,7 @@ class FaceProfile {
   Map<String, dynamic> GetJSON() => {
     'id': UserID,
     'name': Name,
+    'isActive': IsActive,
     'embeddings': Embeddings,
     'extraEmbeddings': ExtraEmbeddings,
   };
@@ -151,6 +165,7 @@ class FaceProfile {
       FaceProfile(
         UserID: Dic_Value['id'] as String,
         Name: Dic_Value['name'] as String,
+        IsActive: Dic_Value['isActive'] as bool? ?? true,
         ExtraEmbeddings: {
           for (final obj_Entry
               in (Dic_Value['extraEmbeddings'] as Map? ?? {}).entries)

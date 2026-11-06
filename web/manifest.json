@@ -1,11 +1,11 @@
 {
-    "name": "afghanhound_0_0_1",
-    "short_name": "afghanhound_0_0_1",
+    "name": "딱근퇴",
+    "short_name": "딱근퇴",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "description": "얼굴 한번, 출퇴근 딱.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

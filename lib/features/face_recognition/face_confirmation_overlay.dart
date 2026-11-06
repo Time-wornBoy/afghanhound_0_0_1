@@ -42,7 +42,8 @@ class FaceConfirmationOverlay extends StatelessWidget {
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 420),
                 child: Card(
-                  color: Colors.white.withValues(alpha: 0.94),
+                  color: Theme.of(Obj_Context).colorScheme.surface
+                      .withValues(alpha: 0.94),
                   child: Padding(
                     padding: const EdgeInsets.all(20),
                     child: Column(
@@ -52,10 +53,10 @@ class FaceConfirmationOverlay extends StatelessWidget {
                           'message.are_you',
                           Parameters: {'name': Confirmation.Profile.Name},
                           textAlign: TextAlign.center,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 24,
                             fontWeight: FontWeight.bold,
-                            color: Colors.black,
+                            color: Theme.of(Obj_Context).colorScheme.onSurface,
                           ),
                         ),
                         const SizedBox(height: 12),
@@ -63,7 +64,11 @@ class FaceConfirmationOverlay extends StatelessWidget {
                           AppText(
                             str_Error,
                             textAlign: TextAlign.center,
-                            style: const TextStyle(color: Colors.black87),
+                            style: TextStyle(
+                              color: Theme.of(Obj_Context)
+                                  .colorScheme
+                                  .onSurfaceVariant,
+                            ),
                           ),
                         if (!obj_Snapshot.hasData && !obj_Snapshot.hasError ||
                             IsSaving)

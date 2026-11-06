@@ -55,13 +55,20 @@ class FaceConsensus {
     List<FaceProfile> list_Profiles,
   ) {
     final Map<String, (FaceProfile, int)> dic_Votes = {};
+    final list_ActiveProfiles = list_Profiles
+        .where((obj_Profile) => obj_Profile.IsActive)
+        .toList();
     int int_Available = 0;
     bool bool_Ambiguous = false;
     for (final obj_Model in FaceModel.All) {
       final list_Embedding = Dic_Embeddings[obj_Model.ID];
       if (list_Embedding == null) continue;
       int_Available++;
-      final obj_Match = GetModelMatch(obj_Model, list_Embedding, list_Profiles);
+      final obj_Match = GetModelMatch(
+        obj_Model,
+        list_Embedding,
+        list_ActiveProfiles,
+      );
       bool_Ambiguous |= obj_Match.IsAmbiguous;
       final obj_Profile = obj_Match.Profile;
       if (obj_Profile != null) {

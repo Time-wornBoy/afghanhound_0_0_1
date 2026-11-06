@@ -15,7 +15,9 @@ import 'face_detection_service.dart';
 import '../face_recognition/face_profile.dart';
 import '../face_recognition/face_recognition_service.dart';
 import '../face_recognition/face_registration_dialog.dart';
-import '../face_recognition/face_profiles_page.dart';
+import '../settings/settings_page.dart';
+import '../../common/admin_pin.dart';
+import '../attendance/attendance_monthly_page.dart';
 import '../face_recognition/face_model.dart';
 import '../face_recognition/face_consensus.dart';
 import '../face_recognition/face_enrollment.dart';
@@ -163,7 +165,7 @@ class _FaceDetectionPageState extends State<FaceDetectionPage>
               obj_Error is CameraException &&
                   obj_Error.code == 'CameraAccessDenied'
               ? '카메라 권한이 필요합니다. 휴대폰 설정에서 이 앱의 카메라 권한을 허용한 뒤 다시 시도해 주세요.'
-              : '카메라를 시작하지 못했습니다.\n$obj_Error';
+              : 'message.could_not_start_the_camera';
         });
       }
     } finally {
@@ -250,7 +252,7 @@ class _FaceDetectionPageState extends State<FaceDetectionPage>
           _obj_Confirmation == null &&
           identical(_obj_Controller, obj_Controller)) {
         setState(() {
-          _str_Error = '얼굴 검출에 실패했습니다. 다시 시도해 주세요.\n$obj_Error';
+          _str_Error = 'message.face_detection_failed_please_try_again';
           _bool_Requested = false;
           _obj_Result = null;
         });
@@ -611,12 +613,15 @@ class _FaceDetectionPageState extends State<FaceDetectionPage>
     QueueCameraUpdate();
     await _future_CameraOperation;
     if (!mounted) return;
-    final FaceRegistrationRequest? obj_Request = await Navigator.of(context)
-        .push<FaceRegistrationRequest>(
-          MaterialPageRoute<FaceRegistrationRequest>(
-            builder: (_) => FaceProfilesPage(Service: _obj_Recognition),
-          ),
-        );
+    final bool bool_Verified = await AdminPIN.ShowVerification(context);
+    if (!mounted) return;
+    final FaceRegistrationRequest? obj_Request = bool_Verified
+        ? await Navigator.of(context).push<FaceRegistrationRequest>(
+            MaterialPageRoute<FaceRegistrationRequest>(
+              builder: (_) => SettingsPage(Service: _obj_Recognition),
+            ),
+          )
+        : null;
     if (!mounted) return;
     setState(() {
       _int_Generation++;
@@ -640,7 +645,7 @@ class _FaceDetectionPageState extends State<FaceDetectionPage>
     }
   }
 
-  Future<void> ShowAttendance() async {
+  Future<void> ShowAttendance({bool Monthly = false}) async {
     final bool bool_Resume = _bool_Requested;
     _int_Generation++;
     _obj_Feedback.Reset();
@@ -649,9 +654,17 @@ class _FaceDetectionPageState extends State<FaceDetectionPage>
     QueueCameraUpdate();
     await _future_CameraOperation;
     if (!mounted) return;
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute(builder: (_) => AttendancePage(Store: _obj_Attendance)),
-    );
+    final bool bool_Verified = await AdminPIN.ShowVerification(context);
+    if (!mounted) return;
+    if (bool_Verified) {
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (_) => Monthly
+              ? AttendanceMonthlyPage(Store: _obj_Attendance)
+              : AttendancePage(Store: _obj_Attendance),
+        ),
+      );
+    }
     if (!mounted) return;
     setState(() {
       _bool_DialogOpen = false;
@@ -665,6 +678,10 @@ class _FaceDetectionPageState extends State<FaceDetectionPage>
   @override
   Widget build(BuildContext Obj_Context) {
     final obj_Controller = _obj_Controller;
+    final double dbl_AttendanceScale =
+        (MediaQuery.sizeOf(Obj_Context).shortestSide / 400)
+            .clamp(1.0, 1.5)
+            .toDouble();
     return Scaffold(
       appBar: AppBar(
         title: const AppText('message.attendance_check_2'),
@@ -678,17 +695,22 @@ class _FaceDetectionPageState extends State<FaceDetectionPage>
                 _obj_Confirmation == null,
             onSelected: (str_Action) {
               if (str_Action == 'history') ShowAttendance();
-              if (str_Action == 'profiles') ShowProfiles();
+              if (str_Action == 'settings') ShowProfiles();
+              if (str_Action == 'monthly') ShowAttendance(Monthly: true);
             },
             itemBuilder: (_) => [
+              const PopupMenuItem(
+                value: 'monthly',
+                child: AppText('settings.monthly'),
+              ),
               const PopupMenuItem(
                 value: 'history',
                 child: AppText('message.attendance_history'),
               ),
               PopupMenuItem(
-                value: 'profiles',
+                value: 'settings',
                 enabled: _bool_Ready,
-                child: const AppText('message.registered_people'),
+                child: const AppText('settings.title'),
               ),
             ],
           ),
@@ -740,15 +762,26 @@ class _FaceDetectionPageState extends State<FaceDetectionPage>
                         child: Container(
                           padding: const EdgeInsets.all(20),
                           decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.5),
+                            color: Colors.black.withValues(alpha: 0.85),
                             borderRadius: BorderRadius.circular(16),
                           ),
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
+                              if (_obj_Feedback.SuccessMode != null) ...[
+                                Icon(
+                                  Icons.check_circle_rounded,
+                                  color:
+                                      _obj_Feedback.SuccessMode ==
+                                          AttendanceMode.checkIn
+                                      ? const Color(0xFF4ADE80)
+                                      : const Color(0xFF93C5FD),
+                                  size: 80,
+                                ),
+                                const SizedBox(height: 16),
+                              ],
                               AppText(
                                 _obj_Feedback.Title!,
-                                IsOutlined: true,
                                 textAlign: TextAlign.center,
                                 style: const TextStyle(
                                   color: Colors.white,
@@ -760,7 +793,11 @@ class _FaceDetectionPageState extends State<FaceDetectionPage>
                                 AppText(
                                   _obj_Feedback.Detail!,
                                   textAlign: TextAlign.center,
-                                  style: const TextStyle(color: Colors.white70),
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 20,
+                                    fontWeight: FontWeight.w600,
+                                  ),
                                 ),
                             ],
                           ),
@@ -769,38 +806,39 @@ class _FaceDetectionPageState extends State<FaceDetectionPage>
                     ),
                   ),
                 ),
-              Positioned(
-                left: 16,
-                right: 16,
-                bottom: 84,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxHeight: 88),
-                  child: SingleChildScrollView(
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 8,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.black87,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: AppText(
-                        _str_Error != null ||
-                                !_bool_Active ||
-                                _obj_Result == null
-                            ? GetStatus()
-                            : _str_RecognitionStatus,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 17,
+              if (_obj_Feedback.Title == null)
+                Positioned(
+                  left: 16,
+                  right: 16,
+                  bottom: 84,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 88),
+                    child: SingleChildScrollView(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.black87,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: AppText(
+                          _str_Error != null ||
+                                  !_bool_Active ||
+                                  _obj_Result == null
+                              ? GetStatus()
+                              : _str_RecognitionStatus,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 17,
+                          ),
                         ),
                       ),
                     ),
                   ),
                 ),
-              ),
               Positioned(
                 left: 16,
                 right: 16,
@@ -889,18 +927,26 @@ class _FaceDetectionPageState extends State<FaceDetectionPage>
                   child: SegmentedButton<AttendanceMode>(
                     showSelectedIcon: false,
                     style: ButtonStyle(
-                      textStyle: const WidgetStatePropertyAll(
-                        TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
+                      textStyle: WidgetStatePropertyAll(
+                        TextStyle(
+                          fontSize: 24 * dbl_AttendanceScale,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                       shape: WidgetStatePropertyAll(
                         RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14),
                         ),
                       ),
-                      padding: const WidgetStatePropertyAll(
-                        EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                      padding: WidgetStatePropertyAll(
+                        EdgeInsets.symmetric(
+                          horizontal: 24,
+                          vertical: 10 * dbl_AttendanceScale,
+                        ),
                       ),
-                      minimumSize: const WidgetStatePropertyAll(Size(0, 56)),
+                      minimumSize: WidgetStatePropertyAll(
+                        Size(0, 64 * dbl_AttendanceScale),
+                      ),
                       foregroundColor: const WidgetStatePropertyAll(
                         Colors.white,
                       ),
@@ -915,11 +961,17 @@ class _FaceDetectionPageState extends State<FaceDetectionPage>
                     segments: const [
                       ButtonSegment(
                         value: AttendanceMode.checkIn,
-                        label: AppText('attendance.clock_in'),
+                        label: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: AppText('attendance.clock_in'),
+                        ),
                       ),
                       ButtonSegment(
                         value: AttendanceMode.checkOut,
-                        label: AppText('attendance.clock_out'),
+                        label: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: AppText('attendance.clock_out'),
+                        ),
                       ),
                     ],
                     selected: {_obj_AttendanceMode},

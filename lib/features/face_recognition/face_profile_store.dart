@@ -99,6 +99,23 @@ class FaceProfileStore {
     );
   }
 
+  Future<void> SetProfileActive(String Str_UserID, bool bool_Active) async {
+    await Initialize();
+    final obj_Database = await _obj_Database.GetDatabase();
+    await obj_Database.transaction((obj_Transaction) async {
+      final list_People = await obj_Transaction.query(
+        'Users',
+        where: 'UserKey = ?',
+        whereArgs: [Str_UserID],
+      );
+      if (list_People.isEmpty) throw StateError('등록 대상을 찾을 수 없습니다.');
+      await obj_Transaction.rawInsert(
+        'INSERT OR REPLACE INTO UserStatus (UserKey, IsActive) VALUES (?, ?)',
+        [Str_UserID, bool_Active ? 1 : 0],
+      );
+    });
+  }
+
   Future<void> SetProfileSamples(
     FaceProfile Obj_Profile, {
     bool Bool_UsageOnly = false,

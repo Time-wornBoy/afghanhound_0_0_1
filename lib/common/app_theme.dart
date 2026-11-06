@@ -1,28 +1,65 @@
-// ignore_for_file: non_constant_identifier_names
+// ignore_for_file: non_constant_identifier_names, constant_identifier_names
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+
+import 'app_language.dart';
 
 class AppTheme {
-  static ThemeData GetTheme() {
+  static final ValueNotifier<ThemeMode> ModeValue = ValueNotifier(
+    ThemeMode.system,
+  );
+  static const FlutterSecureStorage _obj_Storage = FlutterSecureStorage();
+  static Future<void> Initialize() async {
+    try {
+      final str_Mode = await _obj_Storage.read(key: 'app.theme');
+      ModeValue.value = ThemeMode.values.firstWhere(
+        (obj_Mode) => obj_Mode.name == str_Mode,
+        orElse: () => ThemeMode.system,
+      );
+    } catch (_) {
+      ModeValue.value = ThemeMode.system;
+    }
+  }
+
+  static Future<void> SetMode(ThemeMode Obj_Mode) async {
+    await _obj_Storage.write(key: 'app.theme', value: Obj_Mode.name);
+    ModeValue.value = Obj_Mode;
+  }
+
+  static ThemeData GetTheme({Brightness BrightnessValue = Brightness.light}) {
+    final bool bool_Dark = BrightnessValue == Brightness.dark;
     final obj_Scheme =
         ColorScheme.fromSeed(
           seedColor: const Color(0xFF246BCE),
-          brightness: Brightness.light,
+          brightness: BrightnessValue,
         ).copyWith(
-          primary: const Color(0xFF246BCE),
-          onPrimary: Colors.white,
-          surface: Colors.white,
-          onSurface: const Color(0xFF20252D),
-          onSurfaceVariant: const Color(0xFF626B78),
-          outlineVariant: const Color(0xFFE4E7EC),
+          primary: bool_Dark
+              ? const Color(0xFFA6C8FF)
+              : const Color(0xFF246BCE),
+          onPrimary: bool_Dark ? const Color(0xFF003063) : Colors.white,
+          surface: bool_Dark ? const Color(0xFF1C2027) : Colors.white,
+          onSurface: bool_Dark
+              ? const Color(0xFFE5E8EF)
+              : const Color(0xFF20252D),
+          onSurfaceVariant: bool_Dark
+              ? const Color(0xFFBCC4D0)
+              : const Color(0xFF626B78),
+          outlineVariant: bool_Dark
+              ? const Color(0xFF414854)
+              : const Color(0xFFE4E7EC),
         );
+    final obj_Background = bool_Dark
+        ? const Color(0xFF12151B)
+        : const Color(0xFFF3F4F6);
     final obj_Shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(16),
     );
     return ThemeData(
       useMaterial3: true,
+      brightness: BrightnessValue,
       fontFamily: 'Pretendard',
       colorScheme: obj_Scheme,
-      scaffoldBackgroundColor: const Color(0xFFF3F4F6),
+      scaffoldBackgroundColor: obj_Background,
       textTheme: const TextTheme(
         headlineMedium: TextStyle(
           fontSize: 30,
@@ -44,22 +81,22 @@ class AppTheme {
         bodySmall: TextStyle(fontSize: 13, height: 1.4),
         labelLarge: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
       ),
-      appBarTheme: const AppBarTheme(
+      appBarTheme: AppBarTheme(
         centerTitle: true,
         elevation: 0,
         scrolledUnderElevation: 0,
-        backgroundColor: Color(0xFFF3F4F6),
+        backgroundColor: obj_Background,
         surfaceTintColor: Colors.transparent,
         titleTextStyle: TextStyle(
           fontFamily: 'Pretendard',
           fontSize: 18,
           fontWeight: FontWeight.w600,
-          color: Color(0xFF20252D),
+          color: obj_Scheme.onSurface,
         ),
       ),
       cardTheme: CardThemeData(
         elevation: 0,
-        color: Colors.white,
+        color: obj_Scheme.surface,
         surfaceTintColor: Colors.transparent,
         shape: obj_Shape,
       ),
@@ -83,7 +120,7 @@ class AppTheme {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: Colors.white,
+        fillColor: obj_Scheme.surface,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 16,
           vertical: 16,
@@ -102,12 +139,12 @@ class AppTheme {
         ),
       ),
       dialogTheme: DialogThemeData(
-        backgroundColor: Colors.white,
+        backgroundColor: obj_Scheme.surface,
         surfaceTintColor: Colors.transparent,
         shape: obj_Shape,
       ),
       popupMenuTheme: PopupMenuThemeData(
-        color: Colors.white,
+        color: obj_Scheme.surface,
         surfaceTintColor: Colors.transparent,
         shape: obj_Shape,
       ),
@@ -120,4 +157,53 @@ class AppTheme {
       ),
     );
   }
+}
+
+class ThemeModeTile extends StatelessWidget {
+  const ThemeModeTile({super.key});
+  @override
+  Widget build(BuildContext Obj_Context) => ValueListenableBuilder<ThemeMode>(
+    valueListenable: AppTheme.ModeValue,
+    builder: (obj_Context, obj_Mode, obj_Child) => ListTile(
+      leading: const Icon(Icons.brightness_6_outlined),
+      title: const AppText('theme.title'),
+      subtitle: AppText('theme.${obj_Mode.name}'),
+      onTap: () async {
+        final obj_Selected = await showDialog<ThemeMode>(
+          context: Obj_Context,
+          builder: (obj_Context) => SimpleDialog(
+            title: const AppText('theme.title'),
+            children: ThemeMode.values
+                .map(
+                  (obj_Value) => SimpleDialogOption(
+                    onPressed: () => Navigator.pop(obj_Context, obj_Value),
+                    child: Row(
+                      children: [
+                        Icon(
+                          obj_Value == obj_Mode
+                              ? Icons.radio_button_checked
+                              : Icons.radio_button_unchecked,
+                        ),
+                        const SizedBox(width: 16),
+                        AppText('theme.${obj_Value.name}'),
+                      ],
+                    ),
+                  ),
+                )
+                .toList(),
+          ),
+        );
+        if (obj_Selected == null) return;
+        try {
+          await AppTheme.SetMode(obj_Selected);
+        } catch (_) {
+          if (Obj_Context.mounted) {
+            ScaffoldMessenger.of(Obj_Context).showSnackBar(
+              const SnackBar(content: AppText('theme.save_error')),
+            );
+          }
+        }
+      },
+    ),
+  );
 }

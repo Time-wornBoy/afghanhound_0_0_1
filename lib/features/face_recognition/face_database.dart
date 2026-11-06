@@ -16,7 +16,7 @@ class FaceDatabase {
     try {
       return await openDatabase(
         path.join(await getDatabasesPath(), 'afghanhound.db'),
-        version: 5,
+        version: 7,
         onConfigure: (obj_Database) async {
           await obj_Database.execute('PRAGMA foreign_keys = ON');
         },
@@ -43,6 +43,8 @@ class FaceDatabase {
           await SetAttendanceSchema(obj_Database);
           await SetAttendanceEditSchema(obj_Database);
           await SetSampleUsageSchema(obj_Database);
+          await SetManualAttendanceSchema(obj_Database);
+          await SetUserStatusSchema(obj_Database);
         },
         onUpgrade: (obj_Database, int_Previous, int_Current) async {
           if (int_Previous < 2) {
@@ -60,12 +62,21 @@ class FaceDatabase {
           }
           if (int_Previous < 4) await SetAttendanceEditSchema(obj_Database);
           if (int_Previous < 5) await SetSampleUsageSchema(obj_Database);
+          if (int_Previous < 6) await SetManualAttendanceSchema(obj_Database);
+          if (int_Previous < 7) await SetUserStatusSchema(obj_Database);
         },
       );
     } catch (_) {
       _future_Database = null;
       rethrow;
     }
+  }
+
+  static Future<void> SetUserStatusSchema(DatabaseExecutor Obj_Database) async {
+    await Obj_Database.execute('''CREATE TABLE IF NOT EXISTS UserStatus (
+      UserKey TEXT PRIMARY KEY NOT NULL REFERENCES Users(UserKey) ON DELETE CASCADE,
+      IsActive INTEGER NOT NULL DEFAULT 1 CHECK(IsActive IN (0, 1))
+    )''');
   }
 
   static Future<void> SetSampleUsageSchema(
@@ -77,6 +88,49 @@ class FaceDatabase {
       Matches INTEGER NOT NULL DEFAULT 0,
       ScoreTotal REAL NOT NULL DEFAULT 0
     )''');
+  }
+
+  static Future<void> SetManualAttendanceSchema(
+    DatabaseExecutor Obj_Database,
+  ) async {
+    // 원본 시각과 수정 이력을 보존하면서 수동 기록(Votes=0)을 허용합니다.
+    await Obj_Database.execute(
+      'CREATE TEMP TABLE AttendanceEditsCopy AS SELECT * FROM AttendanceEdits',
+    );
+    await Obj_Database.execute('DROP VIEW AttendanceEffectiveRecords');
+    await Obj_Database.execute('DROP TABLE AttendanceEdits');
+    await Obj_Database.execute(
+      'ALTER TABLE AttendanceRecords RENAME TO AttendanceRecordsCopy',
+    );
+    await Obj_Database.execute('DROP INDEX AttendanceTime');
+    await Obj_Database.execute('''CREATE TABLE AttendanceRecords (
+      RecordKey INTEGER PRIMARY KEY AUTOINCREMENT,
+      UserKey TEXT NOT NULL,
+      Name TEXT NOT NULL,
+      WorkDate TEXT NOT NULL,
+      Mode TEXT NOT NULL CHECK(Mode IN ('checkIn', 'checkOut')),
+      CapturedAtUTC INTEGER NOT NULL,
+      Votes INTEGER NOT NULL,
+      ManualReason TEXT,
+      EnteredAtUTC INTEGER,
+      PairingOrder INTEGER NOT NULL DEFAULT 0,
+      CHECK((Votes BETWEEN 2 AND 3 AND ManualReason IS NULL) OR
+        (Votes = 0 AND ManualReason IS NOT NULL AND
+         length(trim(ManualReason)) BETWEEN 1 AND 500 AND EnteredAtUTC IS NOT NULL))
+    )''');
+    await Obj_Database.execute('''INSERT INTO AttendanceRecords
+      (RecordKey, UserKey, Name, WorkDate, Mode, CapturedAtUTC, Votes, PairingOrder)
+      SELECT RecordKey, UserKey, Name, WorkDate, Mode, CapturedAtUTC, Votes, RecordKey
+      FROM AttendanceRecordsCopy''');
+    await Obj_Database.execute('DROP TABLE AttendanceRecordsCopy');
+    await Obj_Database.execute(
+      'CREATE INDEX AttendanceTime ON AttendanceRecords(CapturedAtUTC DESC, RecordKey DESC)',
+    );
+    await SetAttendanceEditSchema(Obj_Database);
+    await Obj_Database.execute(
+      'INSERT INTO AttendanceEdits SELECT * FROM AttendanceEditsCopy',
+    );
+    await Obj_Database.execute('DROP TABLE AttendanceEditsCopy');
   }
 
   static Future<void> SetAttendanceSchema(DatabaseExecutor Obj_Database) async {
@@ -128,6 +182,10 @@ class FaceDatabase {
         'UserKey': obj_Profile.UserID,
         'Name': obj_Profile.Name,
       });
+      await Obj_Database.insert('UserStatus', {
+        'UserKey': obj_Profile.UserID,
+        'IsActive': obj_Profile.IsActive ? 1 : 0,
+      });
       for (
         int int_Index = 0;
         int_Index < obj_Profile.Embeddings.length;
@@ -162,7 +220,10 @@ class FaceDatabase {
   static Future<List<FaceProfile>> GetProfiles(
     DatabaseExecutor Obj_Database,
   ) async {
-    final list_Users = await Obj_Database.query('Users', orderBy: 'rowid');
+    final list_Users = await Obj_Database.rawQuery('''
+      SELECT u.UserKey, u.Name, COALESCE(s.IsActive, 1) AS IsActive
+      FROM Users u LEFT JOIN UserStatus s ON s.UserKey = u.UserKey ORDER BY u.rowid
+    ''');
     final list_Rows = await Obj_Database.rawQuery('''
       SELECT s.UserKey, s.Position, e.ModelID, e.VectorJSON,
         u.Observations, u.Matches, u.ScoreTotal
@@ -184,6 +245,7 @@ class FaceDatabase {
       return FaceProfile(
         UserID: dic_User['UserKey'] as String,
         Name: dic_User['Name'] as String,
+        IsActive: dic_User['IsActive'] == 1,
         Embeddings: list_Mobile.map(ConvertVector).toList(),
         Usage: list_Mobile
             .map(

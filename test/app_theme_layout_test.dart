@@ -35,6 +35,7 @@ void main() {
           AppLanguage.LocaleValue.value = const Locale('ko');
         });
         await obj_Tester.pumpWidget(const MyApp());
+        await obj_Tester.pump(const Duration(milliseconds: 1300));
         await obj_Tester.pumpAndSettle();
         await obj_Tester.ensureVisible(find.byType(FilledButton));
         expect(find.byType(FilledButton).hitTestable(), findsOneWidget);

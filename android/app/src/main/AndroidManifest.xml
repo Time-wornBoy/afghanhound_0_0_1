@@ -3,7 +3,7 @@
     <uses-feature android:name="android.hardware.camera.front" android:required="false" />
     <application
         android:allowBackup="false"
-        android:label="afghanhound_0_0_1"
+        android:label="딱근퇴"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

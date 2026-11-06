@@ -8,6 +8,7 @@ class AttendanceFeedback {
   DateTime? _dt_Started;
   String? Title;
   String? Detail;
+  AttendanceMode? SuccessMode;
 
   void Reset() {
     _str_UserID = null;
@@ -15,6 +16,7 @@ class AttendanceFeedback {
     _dt_Started = null;
     Title = null;
     Detail = null;
+    SuccessMode = null;
   }
 
   void SetMatch(
@@ -32,12 +34,14 @@ class AttendanceFeedback {
       _dt_Started = dt_Now;
     }
     if (Bool_Created) {
+      SuccessMode = obj_Mode;
       _dt_Started = dt_Now;
       Title = obj_Mode == AttendanceMode.checkIn
           ? '$str_Name님 출근되었습니다.'
-          : '$str_Name님 퇴근하셨습니다.';
+          : '$str_Name님 고생하셨습니다.';
       Detail = Obj_Latest?.DisplayTime;
     } else if (dt_Now.difference(_dt_Started!) >= const Duration(seconds: 3)) {
+      SuccessMode = null;
       Title = Obj_Latest?.Mode == obj_Mode
           ? '$str_Name님\n이미 ${obj_Mode.Label} 처리되었습니다'
           : '$str_Name님\n출근 기록을 먼저 확인해 주세요';

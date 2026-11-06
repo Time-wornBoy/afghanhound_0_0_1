@@ -19,6 +19,9 @@ class AttendanceRecord {
     required this.CapturedAtUTC,
     this.OriginalAtUTC,
     this.LatestEditID = 0,
+    this.ManualReason,
+    this.EnteredAtUTC,
+    this.PairingOrder = 0,
   });
   final int RecordID;
   final String UserID;
@@ -27,6 +30,10 @@ class AttendanceRecord {
   final DateTime CapturedAtUTC;
   final DateTime? OriginalAtUTC;
   final int LatestEditID;
+  final String? ManualReason;
+  final DateTime? EnteredAtUTC;
+  final int PairingOrder;
+  bool get IsManual => ManualReason != null;
   bool get IsEdited => LatestEditID != 0;
   String get OriginalDisplayTime =>
       GetDisplayTime(OriginalAtUTC ?? CapturedAtUTC);
@@ -54,12 +61,19 @@ class AttendanceStore {
   ) async {
     if (Obj_Match.Decision != FaceDecision.accepted ||
         Obj_Match.Profile == null ||
+        !Obj_Match.Profile!.IsActive ||
         Obj_Match.Votes < 2) {
       return false;
     }
     final obj_Profile = Obj_Match.Profile!;
     final obj_Database = await _obj_Database.GetDatabase();
     return obj_Database.transaction((obj_Transaction) async {
+      final list_Status = await obj_Transaction.query(
+        'UserStatus',
+        where: 'UserKey = ? AND IsActive = 0',
+        whereArgs: [obj_Profile.UserID],
+      );
+      if (list_Status.isNotEmpty) return false;
       final list_Existing = await obj_Transaction.query(
         'AttendanceEffectiveRecords',
         where: 'UserKey = ?',
@@ -76,6 +90,9 @@ class AttendanceStore {
                   dt_Captured.toUtc().millisecondsSinceEpoch)) {
         return false;
       }
+      final list_Order = await obj_Transaction.rawQuery(
+        'SELECT COALESCE(MAX(PairingOrder), 0) + 1 AS NextOrder FROM AttendanceRecords',
+      );
       await obj_Transaction.insert('AttendanceRecords', {
         'UserKey': obj_Profile.UserID,
         'Name': obj_Profile.Name,
@@ -83,6 +100,7 @@ class AttendanceStore {
         'Mode': obj_Mode.name,
         'CapturedAtUTC': dt_Captured.toUtc().millisecondsSinceEpoch,
         'Votes': Obj_Match.Votes,
+        'PairingOrder': list_Order.single['NextOrder'],
       });
       return true;
     });
@@ -117,6 +135,14 @@ class AttendanceStore {
           isUtc: true,
         ),
         LatestEditID: (dic_Row['LatestEditID'] as int?) ?? 0,
+        ManualReason: dic_Row['ManualReason'] as String?,
+        EnteredAtUTC: dic_Row['EnteredAtUTC'] == null
+            ? null
+            : DateTime.fromMillisecondsSinceEpoch(
+                dic_Row['EnteredAtUTC'] as int,
+                isUtc: true,
+              ),
+        PairingOrder: (dic_Row['PairingOrder'] as int?) ?? 0,
       ),
     ).toList();
   }
@@ -156,15 +182,25 @@ class AttendanceStore {
     return ConvertSessions(list_Records);
   }
 
-  // 저장된 순서로 쌍을 연결하고, 표시할 때만 수정된 시간으로 정렬합니다.
+  // 수동 보완 시 확정한 순서로 연결하여 이후 시간 수정에도 근무 쌍을 보존합니다.
   static List<AttendanceSession> ConvertSessions(
     List<AttendanceRecord> List_Records,
   ) {
     final list_Records = List<AttendanceRecord>.of(List_Records)
-      ..sort(
-        (obj_Left, obj_Right) =>
-            obj_Left.RecordID.compareTo(obj_Right.RecordID),
-      );
+      ..sort((obj_Left, obj_Right) {
+        final int int_Order =
+            (obj_Left.PairingOrder == 0
+                    ? obj_Left.RecordID
+                    : obj_Left.PairingOrder)
+                .compareTo(
+                  obj_Right.PairingOrder == 0
+                      ? obj_Right.RecordID
+                      : obj_Right.PairingOrder,
+                );
+        return int_Order != 0
+            ? int_Order
+            : obj_Left.RecordID.compareTo(obj_Right.RecordID);
+      });
     final list_Sessions = <AttendanceSession>[];
     final dic_Pending = <String, AttendanceRecord>{};
     for (final obj_Record in list_Records) {
@@ -197,6 +233,131 @@ class AttendanceStore {
           : obj_Right.First.RecordID.compareTo(obj_Left.First.RecordID);
     });
     return list_Sessions;
+  }
+
+  Future<void> SetManualAttendance(
+    String Str_UserID,
+    DateTime? dt_CheckIn,
+    DateTime? dt_CheckOut,
+    String str_Reason, {
+    AttendanceSession? Session,
+  }) async {
+    final String str_TrimmedReason = str_Reason.trim();
+    if (str_TrimmedReason.isEmpty || str_TrimmedReason.length > 500) {
+      throw StateError('manual.reason_required');
+    }
+    final dt_Entered = DateTime.now().toUtc();
+    if ((dt_CheckIn == null && dt_CheckOut == null) ||
+        (dt_CheckIn != null && dt_CheckIn.isAfter(dt_Entered)) ||
+        (dt_CheckOut != null && dt_CheckOut.isAfter(dt_Entered)) ||
+        (dt_CheckIn != null &&
+            dt_CheckOut != null &&
+            !dt_CheckOut.isAfter(dt_CheckIn))) {
+      throw StateError('manual.invalid_time');
+    }
+    final obj_Database = await _obj_Database.GetDatabase();
+    await obj_Database.transaction((obj_Transaction) async {
+      final list_People = await obj_Transaction.query(
+        'Users',
+        where: 'UserKey = ?',
+        whereArgs: [Str_UserID],
+      );
+      if (list_People.isEmpty) throw StateError('manual.person_missing');
+      final list_Existing = ConvertRecords(
+        await obj_Transaction.query(
+          'AttendanceEffectiveRecords',
+          where: 'UserKey = ?',
+          whereArgs: [Str_UserID],
+        ),
+      );
+      final list_PreviousSessions = ConvertSessions(list_Existing);
+      final set_NewIDs = <int>{};
+      for (final obj_Entry in {
+        AttendanceMode.checkIn: dt_CheckIn,
+        AttendanceMode.checkOut: dt_CheckOut,
+      }.entries) {
+        if (obj_Entry.value == null) continue;
+        if (list_Existing.any(
+          (obj_Record) => obj_Record.CapturedAtUTC == obj_Entry.value,
+        )) {
+          throw StateError('manual.conflict');
+        }
+        set_NewIDs.add(
+          await obj_Transaction.insert('AttendanceRecords', {
+            'UserKey': Str_UserID,
+            'Name': list_People.single['Name'],
+            'WorkDate': GetWorkDate(obj_Entry.value!),
+            'Mode': obj_Entry.key.name,
+            'CapturedAtUTC': obj_Entry.value!.toUtc().millisecondsSinceEpoch,
+            'Votes': 0,
+            'ManualReason': str_TrimmedReason,
+            'EnteredAtUTC': dt_Entered.millisecondsSinceEpoch,
+          }),
+        );
+      }
+      final list_Combined = ConvertRecords(
+        await obj_Transaction.query(
+          'AttendanceEffectiveRecords',
+          where: 'UserKey = ?',
+          whereArgs: [Str_UserID],
+          orderBy: 'EffectiveAtUTC, PairingOrder, RecordKey',
+        ),
+      );
+      for (int int_Index = 0; int_Index < list_Combined.length; int_Index++) {
+        final obj_Record = list_Combined[int_Index];
+        if (set_NewIDs.contains(obj_Record.RecordID)) {
+          final obj_Previous = int_Index == 0
+              ? null
+              : list_Combined[int_Index - 1];
+          final obj_Next = int_Index + 1 == list_Combined.length
+              ? null
+              : list_Combined[int_Index + 1];
+          if (obj_Previous?.Mode == obj_Record.Mode ||
+              obj_Next?.Mode == obj_Record.Mode ||
+              (obj_Record.Mode == AttendanceMode.checkOut &&
+                  obj_Previous == null)) {
+            throw StateError('manual.conflict');
+          }
+        }
+        await obj_Transaction.update(
+          'AttendanceRecords',
+          {'PairingOrder': int_Index + 1},
+          where: 'RecordKey = ?',
+          whereArgs: [obj_Record.RecordID],
+        );
+      }
+      final list_Updated = ConvertSessions(
+        ConvertRecords(
+          await obj_Transaction.query(
+            'AttendanceEffectiveRecords',
+            where: 'UserKey = ?',
+            whereArgs: [Str_UserID],
+          ),
+        ),
+      );
+      for (final obj_Session in list_PreviousSessions) {
+        if (obj_Session.CheckIn == null || obj_Session.CheckOut == null) {
+          continue;
+        }
+        if (!list_Updated.any(
+          (obj_Updated) =>
+              obj_Updated.CheckIn?.RecordID == obj_Session.CheckIn!.RecordID &&
+              obj_Updated.CheckOut?.RecordID == obj_Session.CheckOut!.RecordID,
+        )) {
+          throw StateError('manual.conflict');
+        }
+      }
+      if (Session != null &&
+          !list_Updated.any(
+            (obj_Updated) =>
+                obj_Updated.CheckIn?.RecordID == Session.CheckIn?.RecordID &&
+                obj_Updated.CheckIn?.CapturedAtUTC ==
+                    Session.CheckIn?.CapturedAtUTC &&
+                set_NewIDs.contains(obj_Updated.CheckOut?.RecordID),
+          )) {
+        throw StateError('manual.conflict');
+      }
+    });
   }
 
   // 근무 쌍은 유지하고, 다른 근무와 겹치지 않는 날짜 이동을 허용합니다.

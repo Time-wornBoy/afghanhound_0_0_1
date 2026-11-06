@@ -5,8 +5,6 @@ const Map<String, String> LegacyLanguageKeys = {
   '언어 설정을 저장하지 못했습니다. 다시 시도해 주세요.':
       'message.could_not_save_the_language_please_try',
   '출퇴근 간편체크': 'attendance.title',
-  '카메라를 바라보면 출퇴근을 간편하게 기록합니다.': 'message.look_at_the_camera_to_clock_in',
-  '체크하기': 'attendance.check',
   '출퇴근 체크': 'message.attendance_check_2',
   '출퇴근 내역': 'message.attendance_history',
   '등록 목록': 'message.registered_people',
@@ -23,6 +21,7 @@ const Map<String, String> LegacyLanguageKeys = {
   '정면을 바라봐 주세요.': 'message.please_face_the_camera',
   '{name}님 출근되었습니다.': 'message.clocked_in',
   '{name}님 퇴근하셨습니다.': 'message.clocked_out',
+  '{name}님 고생하셨습니다.': 'message.clocked_out',
   '{name}님\n이미 출근 처리되었습니다': 'message.already_clocked_in',
   '{name}님\n이미 퇴근 처리되었습니다': 'message.already_clocked_out',
   '{name}님\n출근 기록을 먼저 확인해 주세요':
