@@ -224,5 +224,6 @@
   "theme.system": "System default",
   "theme.light": "Light mode",
   "theme.dark": "Dark mode",
-  "theme.save_error": "Could not save the theme. Please try again."
+  "theme.save_error": "Could not save the theme. Please try again.",
+  "ads.privacy_options": "Ad privacy options"
 }

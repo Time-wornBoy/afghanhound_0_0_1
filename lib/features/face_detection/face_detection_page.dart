@@ -27,6 +27,7 @@ import '../face_recognition/face_confirmation_overlay.dart';
 import '../face_recognition/face_preprocessor.dart';
 import '../attendance/attendance_store.dart';
 import '../attendance/attendance_page.dart';
+import '../attendance/attendance_ad_gate.dart';
 import '../attendance/attendance_feedback.dart';
 
 class FaceDetectionPage extends StatefulWidget {
@@ -659,9 +660,11 @@ class _FaceDetectionPageState extends State<FaceDetectionPage>
     if (bool_Verified) {
       await Navigator.of(context).push<void>(
         MaterialPageRoute(
-          builder: (_) => Monthly
-              ? AttendanceMonthlyPage(Store: _obj_Attendance)
-              : AttendancePage(Store: _obj_Attendance),
+          builder: (_) => AttendanceAdGate(
+            Child: Monthly
+                ? AttendanceMonthlyPage(Store: _obj_Attendance)
+                : AttendancePage(Store: _obj_Attendance),
+          ),
         ),
       );
     }
