@@ -151,12 +151,7 @@ class _AttendanceMonthlyPageState extends State<AttendanceMonthlyPage> {
                         vertical: 6,
                         horizontal: 1,
                       ),
-                      decoration: BoxDecoration(
-                        border: Border.all(
-                          color: Theme.of(context).dividerColor
-                              .withValues(alpha: 0.25),
-                        ),
-                      ),
+
                       child: !bool_Valid
                           ? const SizedBox.shrink()
                           : Column(

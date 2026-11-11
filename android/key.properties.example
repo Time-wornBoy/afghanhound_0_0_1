@@ -1,0 +1,6 @@
+# Copy to key.properties (ignored by Git). Paths are relative to android/.
+# Use forward slashes for Windows paths. Never commit the actual values or key.
+storeFile=
+storePassword=
+keyAlias=
+keyPassword=

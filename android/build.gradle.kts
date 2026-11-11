@@ -12,7 +12,14 @@ val newBuildDir: Directory =
 rootProject.layout.buildDirectory.value(newBuildDir)
 
 subprojects {
-    val newSubprojectBuildDir: Directory = newBuildDir.dir(project.name)
+    // AGP test configuration uses relative paths, which cannot cross Windows drives.
+    // Keep external plugins on their source drive when the Pub cache is elsewhere.
+    val bool_SameDrive = project.projectDir.toPath().root == newBuildDir.asFile.toPath().root
+    val newSubprojectBuildDir: Directory = if (bool_SameDrive) {
+        newBuildDir.dir(project.name)
+    } else {
+        project.layout.projectDirectory.dir("build")
+    }
     project.layout.buildDirectory.value(newSubprojectBuildDir)
 }
 subprojects {

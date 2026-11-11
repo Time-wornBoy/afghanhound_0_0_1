@@ -139,14 +139,18 @@ void main() {
         MaterialApp(home: AttendancePage(Store: FilterAttendanceStore())),
       );
       await obj_Tester.pumpAndSettle();
-      await obj_Tester.tap(find.widgetWithText(ChoiceChip, '출근 전'));
+      await obj_Tester.tap(find.byType(DropdownButtonFormField<String>));
+      await obj_Tester.pumpAndSettle();
+      await obj_Tester.tap(find.text('출근 전').last);
       await obj_Tester.pumpAndSettle();
       expect(find.text('1. C'), findsOneWidget);
       expect(find.textContaining('. A'), findsNothing);
       await obj_Tester.enterText(find.byType(TextField), 'A');
       await obj_Tester.pumpAndSettle();
       expect(find.text('검색 조건에 맞는 내역이 없습니다.'), findsOneWidget);
-      await obj_Tester.tap(find.widgetWithText(ChoiceChip, '퇴근'));
+      await obj_Tester.tap(find.byType(DropdownButtonFormField<String>));
+      await obj_Tester.pumpAndSettle();
+      await obj_Tester.tap(find.text('퇴근').last);
       await obj_Tester.pumpAndSettle();
       expect(find.text('1. A'), findsOneWidget);
       expect(obj_Tester.takeException(), isNull);
@@ -171,6 +175,32 @@ void main() {
           await obj_Tester.pumpWidget(MaterialApp(home: obj_Page));
           await obj_Tester.pumpAndSettle();
           expect(obj_Tester.takeException(), isNull);
+          if (obj_Page is AttendancePage) {
+            final obj_Name = obj_Tester.getRect(find.byType(TextField));
+            final obj_Status = obj_Tester.getRect(
+              find.byType(DropdownButtonFormField<String>),
+            );
+            final obj_Period = obj_Tester.getRect(
+              find.widgetWithIcon(OutlinedButton, Icons.date_range),
+            );
+            final obj_Manual = obj_Tester.getRect(
+              find.byWidgetPredicate(
+                (obj_Widget) => obj_Widget is FilledButton,
+              ),
+            );
+            expect(obj_Name.top, obj_Status.top);
+            expect(obj_Manual.bottom, lessThan(obj_Name.top));
+            expect(obj_Manual.right, closeTo(obj_Size.width - 12, 1));
+            if (obj_Size.width >= 744) {
+              expect(
+                (obj_Period.center.dy - obj_Name.center.dy).abs(),
+                lessThan(8),
+              );
+            } else {
+              expect(obj_Period.top, greaterThan(obj_Name.bottom));
+            }
+          }
+
           expect(
             find.byWidgetPredicate(
               (obj_Widget) =>

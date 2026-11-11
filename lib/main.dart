@@ -5,6 +5,9 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'common/app_language.dart';
 import 'common/app_theme.dart';
 import 'common/admin_pin.dart';
+import 'common/admin_session.dart';
+import 'common/app_consent.dart';
+import 'common/app_consent_page.dart';
 import 'features/face_detection/face_detection_page.dart';
 
 Future<void> main() async {
@@ -15,7 +18,8 @@ Future<void> main() async {
 }
 
 class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+  const MyApp({super.key, this.ConsentStore});
+  final AppConsentStore? ConsentStore;
   @override
   Widget build(BuildContext Obj_Context) => ValueListenableBuilder<Locale>(
     valueListenable: AppLanguage.LocaleValue,
@@ -23,6 +27,7 @@ class MyApp extends StatelessWidget {
         ValueListenableBuilder<ThemeMode>(
           valueListenable: AppTheme.ModeValue,
           builder: (obj_Context, obj_Mode, obj_Child) => MaterialApp(
+            navigatorKey: AdminSessionShield.obj_NavigatorKey,
             title: AppLanguage.GetText('app.name'),
             locale: obj_Locale,
             supportedLocales: const [Locale('ko'), Locale('en')],
@@ -30,7 +35,11 @@ class MyApp extends StatelessWidget {
             theme: AppTheme.GetTheme(),
             darkTheme: AppTheme.GetTheme(BrightnessValue: Brightness.dark),
             themeMode: obj_Mode,
-            home: const AttendanceIntroPage(),
+            builder: (_, obj_Child) => AdminSessionShield(Child: obj_Child!),
+            home: AppConsentGate(
+              Store: ConsentStore,
+              Child: const AttendanceIntroPage(),
+            ),
           ),
         ),
   );

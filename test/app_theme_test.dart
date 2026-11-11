@@ -1,3 +1,5 @@
+import 'consent_fixture.dart';
+
 // ignore_for_file: non_constant_identifier_names
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -32,7 +34,10 @@ void main() {
       addTearDown(
         obj_Tester.platformDispatcher.clearPlatformBrightnessTestValue,
       );
-      await obj_Tester.pumpWidget(const MyApp());
+      await obj_Tester.pumpWidget(
+        MyApp(ConsentStore: MemoryConsentStore(Accepted: true)),
+      );
+      await obj_Tester.pump();
       await obj_Tester.pump(const Duration(milliseconds: 1300));
       await obj_Tester.pumpAndSettle();
       final obj_Field = find.byType(TextField).first;

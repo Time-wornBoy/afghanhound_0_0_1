@@ -1,6 +1,10 @@
 // ignore_for_file: non_constant_identifier_names
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
+
+import '../../common/encrypted_database.dart';
+
 import 'package:path/path.dart' as path;
 import 'package:sqflite/sqflite.dart';
 
@@ -8,15 +12,16 @@ import 'face_model.dart';
 import 'face_profile.dart';
 
 class FaceDatabase {
+  @visibleForTesting
+  static DatabaseFactory? TestFactory;
   Future<Database>? _future_Database;
 
   Future<Database> GetDatabase() => _future_Database ??= OpenDatabase();
 
   Future<Database> OpenDatabase() async {
     try {
-      return await openDatabase(
-        path.join(await getDatabasesPath(), 'afghanhound.db'),
-        version: 7,
+      final obj_Options = OpenDatabaseOptions(
+        version: 8,
         onConfigure: (obj_Database) async {
           await obj_Database.execute('PRAGMA foreign_keys = ON');
         },
@@ -45,6 +50,7 @@ class FaceDatabase {
           await SetSampleUsageSchema(obj_Database);
           await SetManualAttendanceSchema(obj_Database);
           await SetUserStatusSchema(obj_Database);
+          await SetConsentSchema(obj_Database);
         },
         onUpgrade: (obj_Database, int_Previous, int_Current) async {
           if (int_Previous < 2) {
@@ -64,12 +70,37 @@ class FaceDatabase {
           if (int_Previous < 5) await SetSampleUsageSchema(obj_Database);
           if (int_Previous < 6) await SetManualAttendanceSchema(obj_Database);
           if (int_Previous < 7) await SetUserStatusSchema(obj_Database);
+          if (int_Previous < 8) await SetConsentSchema(obj_Database);
         },
       );
+      final obj_Factory = TestFactory;
+      if (obj_Factory != null) {
+        if (kReleaseMode) {
+          throw StateError('Test database is disabled in release');
+        }
+        return await obj_Factory.openDatabase(
+          path.join(await obj_Factory.getDatabasesPath(), 'afghanhound.db'),
+          options: obj_Options,
+        );
+      }
+      return await EncryptedDatabase.OpenDatabase(obj_Options);
     } catch (_) {
       _future_Database = null;
       rethrow;
     }
+  }
+
+  static Future<void> SetConsentSchema(DatabaseExecutor Obj_Database) async {
+    await Obj_Database.execute('''CREATE TABLE AppConsents (
+      ConsentKey INTEGER PRIMARY KEY AUTOINCREMENT,
+      DocumentID TEXT NOT NULL,
+      DocumentVersion TEXT NOT NULL,
+      LanguageCode TEXT NOT NULL,
+      DocumentText TEXT NOT NULL,
+      AcceptedAtUTC INTEGER NOT NULL,
+      SubjectRole TEXT NOT NULL CHECK(SubjectRole = 'app_administrator'),
+      UNIQUE(DocumentID, DocumentVersion)
+    )''');
   }
 
   static Future<void> SetUserStatusSchema(DatabaseExecutor Obj_Database) async {

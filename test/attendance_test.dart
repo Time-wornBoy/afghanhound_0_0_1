@@ -168,7 +168,7 @@ void main() {
     );
     await obj_Old.close();
     final obj_New = await FaceDatabase().GetDatabase();
-    expect(await obj_New.getVersion(), 7);
+    expect(await obj_New.getVersion(), 8);
     expect((await obj_New.query('Users')).single['UserKey'], 'legacy');
     expect(await obj_New.query('AttendanceRecords'), isEmpty);
   });
@@ -188,7 +188,8 @@ void main() {
     await Obj_Tester.pumpAndSettle();
     expect(find.text('출퇴근 내역'), findsOneWidget);
     expect(find.textContaining('같은 이름'), findsOneWidget);
-    expect(find.text('근무중'), findsNWidgets(2));
+    // Only the saved session is visible; unselected filter options are offstage.
+    expect(find.text('근무중'), findsOneWidget);
     expect(find.text('2026-10-29\n09:00:00'), findsOneWidget);
     expect(Obj_Tester.takeException(), isNull);
   });

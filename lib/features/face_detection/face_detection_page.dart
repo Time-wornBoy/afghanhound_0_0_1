@@ -17,6 +17,7 @@ import '../face_recognition/face_recognition_service.dart';
 import '../face_recognition/face_registration_dialog.dart';
 import '../settings/settings_page.dart';
 import '../../common/admin_pin.dart';
+import '../../common/admin_session.dart';
 import '../attendance/attendance_monthly_page.dart';
 import '../face_recognition/face_model.dart';
 import '../face_recognition/face_consensus.dart';
@@ -28,6 +29,7 @@ import '../face_recognition/face_preprocessor.dart';
 import '../attendance/attendance_store.dart';
 import '../attendance/attendance_page.dart';
 import '../attendance/attendance_ad_gate.dart';
+import '../attendance/attendance_banner.dart';
 import '../attendance/attendance_feedback.dart';
 
 class FaceDetectionPage extends StatefulWidget {
@@ -619,7 +621,8 @@ class _FaceDetectionPageState extends State<FaceDetectionPage>
     final FaceRegistrationRequest? obj_Request = bool_Verified
         ? await Navigator.of(context).push<FaceRegistrationRequest>(
             MaterialPageRoute<FaceRegistrationRequest>(
-              builder: (_) => SettingsPage(Service: _obj_Recognition),
+              builder: (_) =>
+                  AdminArea(Child: SettingsPage(Service: _obj_Recognition)),
             ),
           )
         : null;
@@ -655,19 +658,16 @@ class _FaceDetectionPageState extends State<FaceDetectionPage>
     QueueCameraUpdate();
     await _future_CameraOperation;
     if (!mounted) return;
-    final bool bool_Verified = await AdminPIN.ShowVerification(context);
-    if (!mounted) return;
-    if (bool_Verified) {
-      await Navigator.of(context).push<void>(
-        MaterialPageRoute(
-          builder: (_) => AttendanceAdGate(
-            Child: Monthly
-                ? AttendanceMonthlyPage(Store: _obj_Attendance)
-                : AttendancePage(Store: _obj_Attendance),
-          ),
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => AttendanceAdGate(
+          ValidateAccess: AdminPIN.ShowVerification,
+          Child: Monthly
+              ? AttendanceMonthlyPage(Store: _obj_Attendance)
+              : AttendancePage(Store: _obj_Attendance),
         ),
-      );
-    }
+      ),
+    );
     if (!mounted) return;
     setState(() {
       _bool_DialogOpen = false;
@@ -686,6 +686,7 @@ class _FaceDetectionPageState extends State<FaceDetectionPage>
             .clamp(1.0, 1.5)
             .toDouble();
     return Scaffold(
+      bottomNavigationBar: const AttendanceBanner(),
       appBar: AppBar(
         title: const AppText('message.attendance_check_2'),
         actions: [
@@ -819,24 +820,22 @@ class _FaceDetectionPageState extends State<FaceDetectionPage>
                     child: SingleChildScrollView(
                       child: Container(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 8,
+                          horizontal: 20,
+                          vertical: 14,
                         ),
                         decoration: BoxDecoration(
-                          color: Colors.black87,
-                          borderRadius: BorderRadius.circular(8),
+                          color: Theme.of(Obj_Context).colorScheme.surface,
+                          borderRadius: BorderRadius.circular(16),
                         ),
                         child: AppText(
                           _str_Error != null ||
                                   !_bool_Active ||
-                                  _obj_Result == null
+                                  _obj_Result == null ||
+                                  _obj_Result!.Bounds.isEmpty
                               ? GetStatus()
                               : _str_RecognitionStatus,
                           textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 17,
-                          ),
+                          style: Theme.of(Obj_Context).textTheme.bodyLarge,
                         ),
                       ),
                     ),
@@ -950,16 +949,7 @@ class _FaceDetectionPageState extends State<FaceDetectionPage>
                       minimumSize: WidgetStatePropertyAll(
                         Size(0, 64 * dbl_AttendanceScale),
                       ),
-                      foregroundColor: const WidgetStatePropertyAll(
-                        Colors.white,
-                      ),
-                      backgroundColor: WidgetStateProperty.resolveWith(
-                        (set_States) =>
-                            (set_States.contains(WidgetState.selected)
-                                    ? const Color(0xFF246BCE)
-                                    : Colors.black)
-                                .withValues(alpha: 0.9),
-                      ),
+                      side: const WidgetStatePropertyAll(BorderSide.none),
                     ),
                     segments: const [
                       ButtonSegment(

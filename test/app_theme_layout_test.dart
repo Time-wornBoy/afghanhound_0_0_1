@@ -1,3 +1,5 @@
+import 'consent_fixture.dart';
+
 // ignore_for_file: non_constant_identifier_names
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -34,7 +36,10 @@ void main() {
           obj_Tester.platformDispatcher.clearTextScaleFactorTestValue();
           AppLanguage.LocaleValue.value = const Locale('ko');
         });
-        await obj_Tester.pumpWidget(const MyApp());
+        await obj_Tester.pumpWidget(
+          MyApp(ConsentStore: MemoryConsentStore(Accepted: true)),
+        );
+        await obj_Tester.pump();
         await obj_Tester.pump(const Duration(milliseconds: 1300));
         await obj_Tester.pumpAndSettle();
         await obj_Tester.ensureVisible(find.byType(FilledButton));

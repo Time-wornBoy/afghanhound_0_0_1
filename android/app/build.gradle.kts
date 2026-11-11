@@ -1,7 +1,39 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
+}
+
+val releaseSigningFile = rootProject.file("key.properties")
+val securityTestBuild = project.findProperty("securityTest") == "true"
+check(!project.findProperty("target").toString().replace('\\', '/').endsWith("integration_test/database_security_test.dart") || securityTestBuild) {
+    "Database security tests require -PsecurityTest=true to protect the installed attendance app."
+}
+val releaseSigningProperties = Properties()
+if (releaseSigningFile.isFile) {
+    releaseSigningFile.inputStream().use { releaseSigningProperties.load(it) }
+}
+val releaseSigningNames = listOf("storeFile", "storePassword", "keyAlias", "keyPassword")
+val releaseSigningReady = releaseSigningNames.all {
+    !releaseSigningProperties.getProperty(it).isNullOrBlank()
+}
+val validateReleaseSigning = tasks.register("validateReleaseSigning") {
+    doLast {
+        check(releaseSigningReady) {
+            "Release signing is required. Configure android/key.properties using key.properties.example."
+        }
+        check(rootProject.file(releaseSigningProperties.getProperty("storeFile")).isFile) {
+            "The release signing keystore does not exist."
+        }
+        check(releaseSigningProperties.getProperty("keyAlias") != "androiddebugkey") {
+            "The Android debug signing key must not be used for release."
+        }
+    }
+}
+tasks.configureEach {
+    if (name == "preReleaseBuild") dependsOn(validateReleaseSigning)
 }
 
 android {
@@ -15,8 +47,11 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.example.afghanhound_0_0_1"
+        applicationId = "com.application.ddakgeuntwae"
+        // Device security tests use an isolated app and never touch attendance data.
+        if (securityTestBuild) {
+            applicationIdSuffix = ".securitytest"
+        }
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
@@ -29,11 +64,21 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (releaseSigningReady) {
+            create("release") {
+                storeFile = rootProject.file(releaseSigningProperties.getProperty("storeFile"))
+                storePassword = releaseSigningProperties.getProperty("storePassword")
+                keyAlias = releaseSigningProperties.getProperty("keyAlias")
+                keyPassword = releaseSigningProperties.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (releaseSigningReady) signingConfigs.getByName("release") else null
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
 }

@@ -3,19 +3,25 @@
 - Android app ID: `ca-app-pub-2338508943945024~5855675830`.
 - Release interstitial unit: `ca-app-pub-2338508943945024/2052162190`.
 - Debug/profile builds use Google's Android test interstitial unit.
-- The previously supplied banner unit is not used.
+- Release banner unit: `ca-app-pub-2338508943945024/8262347325`.
+- Debug/profile banners use Google's Android test banner unit.
 
-After administrator verification, opening history or monthly history from the
-camera enters `AttendanceAdGate`. The camera is already paused. There are no
-ads on recognition, check-in/check-out, refresh, or navigation from history to
-monthly details. Only Android requests ads; iOS needs its own AdMob IDs.
+Opening history or monthly history pauses the camera and enters
+`AttendanceAdGate`: interstitial first, then administrator PIN, then history.
+Cancelling PIN returns to the camera without mounting history.
+The face-recognition attendance screen displays a bottom banner; history screens
+do not contain banners. The banner refreshes consent before its first request.
+Refreshing
+or navigating from history to monthly details does not show another interstitial.
+Only Android requests ads; iOS needs its own AdMob IDs.
 
 Consent is refreshed on entry. Required consent forms are shown before ad
 requests, with a privacy-options entry point when required by UMP. Configure
 applicable messages in the AdMob Privacy & messaging console before release.
 An ad is requested only when UMP permits it. Network preparation times out after
-four seconds (time spent answering a consent form is excluded). Failures reveal
-history; late callbacks cannot show an ad after the entry gate closes or its
+15 seconds (time spent answering a consent form is excluded). Users can also
+continue immediately using the PIN verification button. Ad failures also proceed
+to PIN verification; late callbacks cannot show an ad after the entry gate closes or its
 route is left. Production delivery still depends on AdMob account/app readiness.
 
 Device verification: open history and monthly history, close the test ad, then

@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 
 import '../../common/app_language.dart';
+import '../../common/admin_session.dart';
 
 /// Requests an ad only while entering history, never from the camera screen.
 class AttendanceAdGate extends StatefulWidget {
@@ -14,9 +15,11 @@ class AttendanceAdGate extends StatefulWidget {
     super.key,
     required this.Child,
     this.ValidatePlatform = ValidateAndroid,
+    this.ValidateAccess,
   });
   final Widget Child;
   final bool Function() ValidatePlatform;
+  final Future<bool> Function(BuildContext)? ValidateAccess;
 
   static bool ValidateAndroid() => !kIsWeb && Platform.isAndroid;
 
@@ -30,6 +33,7 @@ class AttendanceAdGate extends StatefulWidget {
 
 class _AttendanceAdGateState extends State<AttendanceAdGate> {
   bool _bool_Opening = true;
+  bool _bool_Verifying = false;
   bool _bool_PrivacyRequired = false;
   Timer? _obj_Timeout;
   InterstitialAd? _obj_Ad;
@@ -48,12 +52,42 @@ class _AttendanceAdGateState extends State<AttendanceAdGate> {
 
   void SetFinish() {
     _obj_Timeout?.cancel();
-    if (mounted) setState(() => _bool_Opening = false);
+    if (!mounted || !_bool_Opening) return;
+    setState(() {
+      _bool_Opening = false;
+      _bool_Verifying = widget.ValidateAccess != null;
+    });
+    if (_bool_Verifying) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => ShowAccess());
+    }
+  }
+
+  Future<void> ShowAccess() async {
+    if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+    bool bool_Verified = false;
+    try {
+      bool_Verified = await widget.ValidateAccess!(context);
+    } catch (obj_Error) {
+      SetLog('Access verification failed: $obj_Error');
+    }
+    if (!mounted) return;
+    if (!bool_Verified) {
+      Navigator.of(context).pop();
+      return;
+    }
+    setState(() => _bool_Verifying = false);
+  }
+
+  void SetLog(String Str_Message) {
+    debugPrint('[AttendanceAds] $Str_Message');
   }
 
   void SetDeadline() {
     _obj_Timeout?.cancel();
-    _obj_Timeout = Timer(const Duration(seconds: 4), SetFinish);
+    _obj_Timeout = Timer(const Duration(seconds: 15), () {
+      SetLog('Entry preparation timed out; continuing to history.');
+      SetFinish();
+    });
   }
 
   void SetStart() {
@@ -63,13 +97,20 @@ class _AttendanceAdGateState extends State<AttendanceAdGate> {
       return;
     }
     SetDeadline();
+    SetLog('Starting consent update. Test ads: ${!kReleaseMode}');
     try {
       ConsentInformation.instance.requestConsentInfoUpdate(
         ConsentRequestParameters(),
         () => SetConsent(),
-        (_) => SetLoad(),
+        (obj_Error) {
+          SetLog(
+            'Consent update failed: ${obj_Error.errorCode}: ${obj_Error.message}',
+          );
+          SetLoad();
+        },
       );
-    } catch (_) {
+    } catch (obj_Error) {
+      SetLog('Consent update exception: $obj_Error');
       SetFinish();
     }
   }
@@ -113,18 +154,23 @@ class _AttendanceAdGateState extends State<AttendanceAdGate> {
               obj_Privacy == PrivacyOptionsRequirementStatus.required,
         );
       }
-      if (!await ConsentInformation.instance.canRequestAds() ||
-          !ValidateActive()) {
+      final bool_CanRequest = await ConsentInformation.instance.canRequestAds();
+      SetLog(
+        'Consent permits ads: $bool_CanRequest; entry active: ${ValidateActive()}',
+      );
+      if (!bool_CanRequest || !ValidateActive()) {
         SetFinish();
         return;
       }
       await MobileAds.instance.initialize();
       if (!ValidateActive()) return;
+      SetLog('Loading interstitial.');
       await InterstitialAd.load(
         adUnitId: AttendanceAdGate.GetAdUnitID(),
         request: const AdRequest(),
         adLoadCallback: InterstitialAdLoadCallback(
           onAdLoaded: (obj_Ad) {
+            SetLog('Interstitial loaded; entry active: ${ValidateActive()}');
             if (!ValidateActive()) {
               obj_Ad.dispose();
               SetFinish();
@@ -133,16 +179,24 @@ class _AttendanceAdGateState extends State<AttendanceAdGate> {
             _obj_Timeout?.cancel();
             _obj_Ad = obj_Ad;
             obj_Ad.fullScreenContentCallback = FullScreenContentCallback(
+              onAdShowedFullScreenContent: (_) =>
+                  SetLog('Interstitial displayed.'),
               onAdDismissedFullScreenContent: (_) => SetDisposeAd(),
-              onAdFailedToShowFullScreenContent: (_, obj_Error) =>
-                  SetDisposeAd(),
+              onAdFailedToShowFullScreenContent: (_, obj_Error) {
+                SetLog('Display failed: $obj_Error');
+                SetDisposeAd();
+              },
             );
             obj_Ad.show().catchError((Object obj_Error) => SetDisposeAd());
           },
-          onAdFailedToLoad: (_) => SetFinish(),
+          onAdFailedToLoad: (obj_Error) {
+            SetLog('Load failed: $obj_Error');
+            SetFinish();
+          },
         ),
       );
-    } catch (_) {
+    } catch (obj_Error) {
+      SetLog('Ad initialization/load exception: $obj_Error');
       SetDisposeAd();
     }
   }
@@ -170,15 +224,32 @@ class _AttendanceAdGateState extends State<AttendanceAdGate> {
 
   @override
   Widget build(BuildContext Obj_Context) {
-    if (_bool_Opening) {
+    if (_bool_Opening || _bool_Verifying) {
       return Scaffold(
         appBar: AppBar(title: const AppText('message.attendance_history')),
-        body: const Center(child: CircularProgressIndicator()),
+        body: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const CircularProgressIndicator(),
+              const SizedBox(height: 24),
+              if (_bool_Opening)
+                TextButton(
+                  onPressed: SetFinish,
+                  child: const AppText('ads.continue_history'),
+                ),
+            ],
+          ),
+        ),
       );
     }
     return Column(
       children: [
-        Expanded(child: widget.Child),
+        Expanded(
+          child: widget.ValidateAccess == null
+              ? widget.Child
+              : AdminArea(Child: widget.Child),
+        ),
         if (_bool_PrivacyRequired)
           Material(
             child: SafeArea(

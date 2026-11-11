@@ -1,3 +1,5 @@
+import 'consent_fixture.dart';
+
 // ignore_for_file: non_constant_identifier_names
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -15,8 +17,12 @@ void main() {
   testWidgets('First launch requires PIN and cancelling cannot open camera', (
     obj_Tester,
   ) async {
-    await obj_Tester.pumpWidget(const MyApp());
+    await obj_Tester.pumpWidget(
+      MyApp(ConsentStore: MemoryConsentStore(Accepted: true)),
+    );
+    await obj_Tester.pump();
     expect(find.text('딱근퇴'), findsOneWidget);
+    await obj_Tester.pump();
     await obj_Tester.pump(const Duration(milliseconds: 1300));
     await obj_Tester.pumpAndSettle();
     expect(find.byType(AdminPINPage), findsOneWidget);

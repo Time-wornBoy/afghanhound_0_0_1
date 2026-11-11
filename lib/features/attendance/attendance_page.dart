@@ -119,6 +119,7 @@ class _AttendancePageState extends State<AttendancePage> {
   }
 
   Future<void> ShowEdit(AttendanceSession Obj_Session) async {
+    if (!await AdminPIN.ShowVerification(context) || !mounted) return;
     final bool? bool_Saved = await showDialog<bool>(
       context: context,
       builder: (_) =>
@@ -312,42 +313,98 @@ class _AttendancePageState extends State<AttendancePage> {
               padding: const EdgeInsets.all(12),
               child: Column(
                 children: [
-                  FilledButton.icon(
-                    onPressed: _bool_Loading || _dic_People.isEmpty
-                        ? null
-                        : () => ShowManual(),
-                    icon: const Icon(Icons.add),
-                    label: const AppText('manual.title'),
-                  ),
-                  OutlinedButton.icon(
-                    onPressed: ShowPeriod,
-                    icon: const Icon(Icons.date_range),
-                    label: AppText(
-                      '${GetDate(_obj_Period.start)} ~ ${GetDate(_obj_Period.end)}',
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: FilledButton.icon(
+                      onPressed: _bool_Loading || _dic_People.isEmpty
+                          ? null
+                          : () => ShowManual(),
+                      icon: const Icon(Icons.add),
+                      label: const AppText('manual.title'),
                     ),
                   ),
-                  TextField(
-                    decoration: InputDecoration(
-                      labelText: AppLanguage.GetText('message.search_by_name'),
-                      prefixIcon: Icon(Icons.search),
-                    ),
-                    onChanged: (str_Name) =>
-                        setState(() => _str_Name = str_Name),
-                  ),
-                  Wrap(
-                    spacing: 8,
-                    children:
-                        ['전체', '출근 전', '근무중', '퇴근', 'manual.missing_filter']
-                            .map(
-                              (str_Status) => ChoiceChip(
-                                label: AppText(str_Status),
-                                selected: _str_Status == str_Status,
-                                onSelected: (_) =>
-                                    setState(() => _str_Status = str_Status),
+                  const SizedBox(height: 20),
+                  LayoutBuilder(
+                    builder: (obj_Context, obj_Constraints) {
+                      final bool bool_Wide =
+                          obj_Constraints.maxWidth >=
+                          720 * MediaQuery.textScalerOf(obj_Context).scale(1);
+                      final obj_Fields = Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              decoration: InputDecoration(
+                                labelText: AppLanguage.GetText(
+                                  'message.search_by_name',
+                                ),
+                                prefixIcon: const Icon(Icons.search),
                               ),
-                            )
-                            .toList(),
+                              onChanged: (str_Name) =>
+                                  setState(() => _str_Name = str_Name),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: DropdownButtonFormField<String>(
+                              initialValue: _str_Status,
+                              isExpanded: true,
+                              decoration: InputDecoration(
+                                labelText: AppLanguage.GetText(
+                                  'attendance.status_filter',
+                                ),
+                              ),
+                              items:
+                                  [
+                                        '전체',
+                                        '출근 전',
+                                        '근무중',
+                                        '퇴근',
+                                        'manual.missing_filter',
+                                      ]
+                                      .map(
+                                        (str_Status) => DropdownMenuItem(
+                                          value: str_Status,
+                                          child: AppText(str_Status),
+                                        ),
+                                      )
+                                      .toList(),
+                              onChanged: (str_Status) {
+                                if (str_Status != null) {
+                                  setState(() => _str_Status = str_Status);
+                                }
+                              },
+                            ),
+                          ),
+                        ],
+                      );
+                      final obj_Period = OutlinedButton.icon(
+                        onPressed: ShowPeriod,
+                        icon: const Icon(Icons.date_range),
+                        label: AppText(
+                          '${GetDate(_obj_Period.start)} ~ ${GetDate(_obj_Period.end)}',
+                        ),
+                      );
+                      if (bool_Wide) {
+                        return Row(
+                          children: [
+                            Expanded(child: obj_Fields),
+                            const SizedBox(width: 12),
+                            obj_Period,
+                          ],
+                        );
+                      }
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          obj_Fields,
+                          const SizedBox(height: 12),
+                          obj_Period,
+                        ],
+                      );
+                    },
                   ),
+                  const SizedBox(height: 12),
                   const AppText(
                     'message.not_clocked_in_registered_people_with_no',
                     textAlign: TextAlign.center,

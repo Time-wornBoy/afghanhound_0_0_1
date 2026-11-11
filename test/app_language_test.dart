@@ -83,7 +83,7 @@ void main() {
       );
       expect(
         AppLanguage.GetText('출근 모드입니다. 정면을 바라봐 주세요.'),
-        'Clock in mode. Please face the camera.',
+        'Clock in · Position your face in the frame.',
       );
       expect(AppLanguage.GetText('왼쪽 촬영 중'), 'Left · Capturing');
       expect(AppLanguage.GetText('샘플 3 삭제'), 'Delete sample 3');

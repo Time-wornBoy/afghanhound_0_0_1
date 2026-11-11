@@ -137,6 +137,7 @@ void main() {
     await obj_Store.SetProfiles([GetProfile()]);
     final obj_Old = await FaceDatabase().GetDatabase();
     await obj_Old.execute('DROP TABLE UserStatus');
+    await obj_Old.execute('DROP TABLE AppConsents');
     await obj_Old.setVersion(6);
     await obj_Old.close();
     final obj_ReopenedStore = FaceProfileStore();

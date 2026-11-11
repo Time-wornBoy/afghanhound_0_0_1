@@ -49,8 +49,8 @@ class AppTheme {
               : const Color(0xFFE4E7EC),
         );
     final obj_Background = bool_Dark
-        ? const Color(0xFF12151B)
-        : const Color(0xFFF3F4F6);
+        ? const Color(0xFF18191C)
+        : const Color(0xFFF7F4EF);
     final obj_Shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(16),
     );
@@ -100,6 +100,26 @@ class AppTheme {
         surfaceTintColor: Colors.transparent,
         shape: obj_Shape,
       ),
+      listTileTheme: ListTileThemeData(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
+        iconColor: obj_Scheme.primary,
+        shape: obj_Shape,
+      ),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: ButtonStyle(
+          side: const WidgetStatePropertyAll(BorderSide.none),
+          backgroundColor: WidgetStateProperty.resolveWith(
+            (set_States) => set_States.contains(WidgetState.selected)
+                ? obj_Scheme.primary
+                : obj_Scheme.surface,
+          ),
+          foregroundColor: WidgetStateProperty.resolveWith(
+            (set_States) => set_States.contains(WidgetState.selected)
+                ? obj_Scheme.onPrimary
+                : obj_Scheme.onSurfaceVariant,
+          ),
+        ),
+      ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           minimumSize: const Size(48, 52),
@@ -115,7 +135,8 @@ class AppTheme {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),
-          side: BorderSide(color: obj_Scheme.outlineVariant),
+          side: BorderSide.none,
+          backgroundColor: obj_Scheme.surface,
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
@@ -131,7 +152,7 @@ class AppTheme {
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: obj_Scheme.outlineVariant),
+          borderSide: BorderSide.none,
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),

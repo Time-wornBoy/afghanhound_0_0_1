@@ -1,4 +1,6 @@
 // ignore_for_file: non_constant_identifier_names
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
@@ -40,6 +42,60 @@ void main() {
   });
   tearDown(() => ConsentInformation.instance = obj_Original);
 
+  testWidgets(
+    'Ad entry finishes before PIN and history stays locked until success',
+    (obj_Tester) async {
+      final obj_Verification = Completer<bool>();
+      int int_Verifications = 0;
+      await obj_Tester.pumpWidget(
+        MaterialApp(
+          home: AttendanceAdGate(
+            ValidatePlatform: () => true,
+            ValidateAccess: (_) {
+              int_Verifications++;
+              return obj_Verification.future;
+            },
+            Child: const Scaffold(body: Text('protected history')),
+          ),
+        ),
+      );
+      expect(int_Verifications, 0);
+      expect(find.text('protected history'), findsNothing);
+      await obj_Tester.tap(find.byType(TextButton));
+      await obj_Tester.pump();
+      expect(int_Verifications, 1);
+      expect(find.text('protected history'), findsNothing);
+      obj_Verification.complete(true);
+      await obj_Tester.pumpAndSettle();
+      expect(find.text('protected history'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Cancelled PIN returns to previous route without exposing history',
+    (obj_Tester) async {
+      final obj_Navigator = GlobalKey<NavigatorState>();
+      await obj_Tester.pumpWidget(
+        MaterialApp(
+          navigatorKey: obj_Navigator,
+          home: const Scaffold(body: Text('camera')),
+        ),
+      );
+      obj_Navigator.currentState!.push(
+        MaterialPageRoute<void>(
+          builder: (_) => AttendanceAdGate(
+            ValidatePlatform: () => false,
+            ValidateAccess: (_) async => false,
+            Child: const Scaffold(body: Text('protected history')),
+          ),
+        ),
+      );
+      await obj_Tester.pumpAndSettle();
+      expect(find.text('camera'), findsOneWidget);
+      expect(find.text('protected history'), findsNothing);
+    },
+  );
+
   Future<void> SetGate(WidgetTester Obj_Tester) async {
     Obj_Tester.binding.handleAppLifecycleStateChanged(
       AppLifecycleState.resumed,
@@ -59,7 +115,7 @@ void main() {
   ) async {
     await SetGate(obj_Tester);
     expect(find.text('history'), findsNothing);
-    await obj_Tester.pump(const Duration(seconds: 4));
+    await obj_Tester.pump(const Duration(seconds: 15));
     expect(find.text('history'), findsOneWidget);
     obj_Consent.Callback!();
     await obj_Tester.pumpAndSettle();
@@ -86,6 +142,19 @@ void main() {
     obj_Consent.Callback!();
     await obj_Tester.pumpAndSettle();
     expect(find.text('camera'), findsOneWidget);
+    expect(obj_Consent.int_PrivacyChecks, 0);
+    expect(obj_Tester.takeException(), isNull);
+  });
+
+  testWidgets('Skip opens history and prevents a late ad request', (
+    obj_Tester,
+  ) async {
+    await SetGate(obj_Tester);
+    await obj_Tester.tap(find.byType(TextButton));
+    await obj_Tester.pump();
+    expect(find.text('history'), findsOneWidget);
+    obj_Consent.Callback!();
+    await obj_Tester.pumpAndSettle();
     expect(obj_Consent.int_PrivacyChecks, 0);
     expect(obj_Tester.takeException(), isNull);
   });
