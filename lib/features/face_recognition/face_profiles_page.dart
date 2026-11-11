@@ -6,16 +6,42 @@ import '../../common/app_language.dart';
 import 'face_profile.dart';
 import 'face_recognition_service.dart';
 import 'face_registration_dialog.dart';
+import 'employee_consent_page.dart';
+import 'employee_consent.dart';
 
 class FaceProfilesPage extends StatefulWidget {
-  const FaceProfilesPage({super.key, required this.Service});
+  const FaceProfilesPage({super.key, required this.Service, this.ConsentStore});
   final FaceRecognitionService Service;
+  final EmployeeConsentStore? ConsentStore;
   @override
   State<FaceProfilesPage> createState() => _FaceProfilesPageState();
 }
 
 class _FaceProfilesPageState extends State<FaceProfilesPage> {
   bool _bool_Deleting = false;
+  Set<String> _set_Consented = {};
+  bool _bool_ConsentError = false;
+  @override
+  void initState() {
+    super.initState();
+    GetConsents();
+  }
+
+  Future<void> GetConsents() async {
+    try {
+      final set_IDs = await (widget.ConsentStore ?? EmployeeConsentStore())
+          .GetAcceptedIDs();
+      if (mounted) {
+        setState(() {
+          _set_Consented = set_IDs;
+          _bool_ConsentError = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _bool_ConsentError = true);
+    }
+  }
+
   Future<void> SetProfileActive(FaceProfile Obj_Profile) async {
     final bool bool_Active = !Obj_Profile.IsActive;
     final bool? bool_Confirmed = await showDialog<bool>(
@@ -63,9 +89,9 @@ class _FaceProfilesPageState extends State<FaceProfilesPage> {
     final bool? bool_Confirmed = await showDialog<bool>(
       context: context,
       builder: (obj_Context) => AlertDialog(
-        title: const AppText('message.delete_registration'),
+        title: const AppText('employeeconsent.withdraw'),
         content: AppText(
-          'message.delete_s_face_registration',
+          'employeeconsent.withdraw_notice',
           Parameters: {'name': Obj_Profile.Name},
         ),
         actions: [
@@ -84,6 +110,7 @@ class _FaceProfilesPageState extends State<FaceProfilesPage> {
     setState(() => _bool_Deleting = true);
     try {
       await widget.Service.DeleteProfile(Obj_Profile.UserID);
+      await GetConsents();
     } catch (obj_Error) {
       debugPrint('Profile deletion failed: ${obj_Error.runtimeType}');
       if (mounted) {
@@ -140,7 +167,20 @@ class _FaceProfilesPageState extends State<FaceProfilesPage> {
   Widget build(BuildContext Obj_Context) {
     final List<FaceProfile> list_Profiles = widget.Service.GetProfiles();
     return Scaffold(
-      appBar: AppBar(title: const AppText('message.registered_people')),
+      appBar: AppBar(
+        title: const AppText('message.registered_people'),
+        actions: [
+          IconButton(
+            tooltip: AppLanguage.GetText('employeeconsent.history'),
+            icon: const Icon(Icons.history),
+            onPressed: () => Navigator.of(context).push<void>(
+              MaterialPageRoute(
+                builder: (_) => const EmployeeConsentHistoryPage(),
+              ),
+            ),
+          ),
+        ],
+      ),
       body: list_Profiles.isEmpty
           ? const Center(child: AppText('message.no_one_is_registered'))
           : ListView.builder(
@@ -153,6 +193,13 @@ class _FaceProfilesPageState extends State<FaceProfilesPage> {
                   subtitle: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      AppText(
+                        _bool_ConsentError
+                            ? 'legal.error'
+                            : _set_Consented.contains(obj_Profile.UserID)
+                            ? 'employeeconsent.accepted'
+                            : 'employeeconsent.required',
+                      ),
                       AppText(
                         obj_Profile.IsActive
                             ? 'employee.active'
@@ -174,13 +221,42 @@ class _FaceProfilesPageState extends State<FaceProfilesPage> {
                     ],
                   ),
                   trailing: IconButton(
-                    tooltip: AppLanguage.GetText('message.delete_registration'),
+                    tooltip: AppLanguage.GetText('employeeconsent.withdraw'),
                     onPressed: _bool_Deleting
                         ? null
                         : () => DeleteProfile(obj_Profile),
                     icon: const Icon(Icons.delete_outline),
                   ),
                   children: [
+                    if (!_set_Consented.contains(obj_Profile.UserID))
+                      TextButton.icon(
+                        onPressed: _bool_Deleting
+                            ? null
+                            : () async {
+                                await Navigator.of(context).push<bool>(
+                                  MaterialPageRoute(
+                                    builder: (_) => EmployeeConsentPage(
+                                      UserID: obj_Profile.UserID,
+                                      Name: obj_Profile.Name,
+                                    ),
+                                  ),
+                                );
+                                await GetConsents();
+                              },
+                        icon: const Icon(Icons.fact_check_outlined),
+                        label: const AppText('employeeconsent.request'),
+                      ),
+                    TextButton.icon(
+                      onPressed: () => Navigator.of(context).push<void>(
+                        MaterialPageRoute(
+                          builder: (_) => EmployeeConsentHistoryPage(
+                            UserID: obj_Profile.UserID,
+                          ),
+                        ),
+                      ),
+                      icon: const Icon(Icons.history),
+                      label: const AppText('employeeconsent.history'),
+                    ),
                     TextButton.icon(
                       onPressed: _bool_Deleting
                           ? null
@@ -206,6 +282,7 @@ class _FaceProfilesPageState extends State<FaceProfilesPage> {
                     TextButton.icon(
                       onPressed:
                           _bool_Deleting ||
+                              !_set_Consented.contains(obj_Profile.UserID) ||
                               !obj_Profile.IsActive ||
                               obj_Profile.Embeddings.length >=
                                   FaceProfile.int_MaximumSamples

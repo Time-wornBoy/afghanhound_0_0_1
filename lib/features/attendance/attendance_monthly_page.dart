@@ -26,13 +26,27 @@ class _AttendanceMonthlyPageState extends State<AttendanceMonthlyPage> {
   bool _bool_Loading = true;
   bool _bool_Exporting = false;
   String? _str_Error;
+  final TextEditingController _obj_NameController = TextEditingController();
+  String _str_Name = '';
+
+  List<AttendanceSummary> GetSummaries() => AttendanceSummary.GetSummary(
+    _list_Sessions, _dic_People, _dt_Month,
+  ).where((obj_Summary) => obj_Summary.Name.toLowerCase().contains(_str_Name.trim().toLowerCase())).toList();
+
+  @override
+  void dispose() {
+    _obj_NameController.dispose();
+    super.dispose();
+  }
 
   Future<void> SetExport(bool Bool_Share) async {
     if (_bool_Loading || _bool_Exporting || _str_Error != null) return;
+    final list_Summaries = GetSummaries();
+    if (list_Summaries.isEmpty) return;
     final dt_Month = _dt_Month;
     final obj_Request = AttendanceExcelRequest(
       dt_Month,
-      AttendanceSummary.GetSummary(_list_Sessions, _dic_People, dt_Month),
+      list_Summaries,
       LanguagePack: AppLanguage.GetPack(),
     );
     final obj_Box = context.findRenderObject() as RenderBox?;
@@ -191,11 +205,7 @@ class _AttendanceMonthlyPageState extends State<AttendanceMonthlyPage> {
 
   @override
   Widget build(BuildContext Obj_Context) {
-    final list_Summaries = AttendanceSummary.GetSummary(
-      _list_Sessions,
-      _dic_People,
-      _dt_Month,
-    );
+    final list_Summaries = GetSummaries();
     return Scaffold(
       appBar: AppBar(
         title: const AppText('message.previous_months'),
@@ -246,6 +256,7 @@ class _AttendanceMonthlyPageState extends State<AttendanceMonthlyPage> {
                     enabled:
                         !_bool_Loading &&
                         !_bool_Exporting &&
+                        list_Summaries.isNotEmpty &&
                         _str_Error == null,
                     onSelected: SetExport,
                     itemBuilder: (_) => const [
@@ -268,6 +279,28 @@ class _AttendanceMonthlyPageState extends State<AttendanceMonthlyPage> {
                 ],
               ),
             ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+              child: TextField(
+                controller: _obj_NameController,
+                enabled: !_bool_Exporting,
+                decoration: InputDecoration(
+                  labelText: AppLanguage.GetText('message.search_by_name'),
+                  prefixIcon: const Icon(Icons.search),
+                  suffixIcon: _str_Name.isEmpty ? null : IconButton(
+                    tooltip: AppLanguage.GetText('monthly.clear_search'),
+                    onPressed: _bool_Exporting ? null : () {
+                      _obj_NameController.clear();
+                      setState(() => _str_Name = '');
+                    },
+                    icon: const Icon(Icons.clear),
+                  ),
+                  helperText: AppLanguage.GetText('monthly.export_filter_notice'),
+                  helperMaxLines: 3,
+                ),
+                onChanged: (str_Name) => setState(() => _str_Name = str_Name),
+              ),
+            ),
             const Padding(
               padding: EdgeInsets.symmetric(horizontal: 16),
               child: AppText(
@@ -283,9 +316,9 @@ class _AttendanceMonthlyPageState extends State<AttendanceMonthlyPage> {
                 child: AppText(_str_Error!),
               ),
             if (list_Summaries.isEmpty && !_bool_Loading && _str_Error == null)
-              const Padding(
-                padding: EdgeInsets.all(24),
-                child: AppText('message.no_monthly_work_records'),
+              Padding(
+                padding: const EdgeInsets.all(24),
+                child: AppText(_str_Name.trim().isEmpty ? 'message.no_monthly_work_records' : 'message.no_matching_records'),
               ),
             for (final obj_Summary in list_Summaries)
               Card(

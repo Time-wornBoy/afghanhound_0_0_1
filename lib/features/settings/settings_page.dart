@@ -5,6 +5,8 @@ import '../../common/app_language.dart';
 import '../../common/admin_pin.dart';
 import '../../common/app_theme.dart';
 import '../../common/app_consent_page.dart';
+import '../../common/app_guide_page.dart';
+import '../face_recognition/employee_consent_page.dart';
 import '../face_recognition/face_profiles_page.dart';
 import '../face_recognition/face_recognition_service.dart';
 import '../face_recognition/face_registration_dialog.dart';
@@ -23,6 +25,22 @@ class SettingsPage extends StatelessWidget {
           child: Column(
             children: [
               const ThemeModeTile(),
+              ListTile(
+                leading: const Icon(Icons.help_outline),
+                title: const AppText('guide.title'),
+                onTap: () => Navigator.of(Obj_Context).push<void>(
+                  MaterialPageRoute(builder: (_) => const AppGuidePage()),
+                ),
+              ),
+              ListTile(
+                leading: const Icon(Icons.fact_check_outlined),
+                title: const AppText('employeeconsent.history'),
+                onTap: () => Navigator.of(Obj_Context).push<void>(
+                  MaterialPageRoute(
+                    builder: (_) => const EmployeeConsentHistoryPage(),
+                  ),
+                ),
+              ),
               ListTile(
                 leading: const Icon(Icons.policy_outlined),
                 title: const AppText('legal.title'),

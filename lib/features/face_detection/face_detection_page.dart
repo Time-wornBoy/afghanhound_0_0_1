@@ -310,37 +310,52 @@ class _FaceDetectionPageState extends State<FaceDetectionPage>
     AttendanceMode obj_Mode,
   ) async {
     if (_obj_Confirmation != null || _bool_Saving) return;
-    // 등록 대상이 없으면 무거운 모델 추론 없이 얼굴 검출만 계속합니다.
-    if (_obj_Registration == null && _obj_Recognition.GetProfiles().isEmpty) {
-      setState(() => _str_RecognitionStatus = '등록된 사람이 없습니다. 얼굴 등록을 눌러 주세요.');
-      return;
-    }
-    final String? str_Quality = FaceRecognitionService.ValidateFace(obj_Result);
-    if (str_Quality != null) {
-      _obj_Feedback.Reset();
-      _obj_Enrollment?.ResetStability();
-      setState(() {
-        _str_RecognitionStatus = str_Quality;
-        _obj_Confirmation = null;
-      });
-      return;
-    }
-    if (_obj_Registration != null && !_obj_Registration!.IsAdditionalSample) {
-      final obj_Enrollment = _obj_Enrollment!;
-      final bool bool_PoseReady = obj_Enrollment.ValidatePose(
-        obj_Result.Faces.single.headEulerAngleY,
-        DateTime.now(),
-      );
-      setState(() => _str_RecognitionStatus = obj_Enrollment.PoseGuide);
-      if (!bool_PoseReady) {
+    try {
+      // 등록 대상이 없으면 무거운 모델 추론 없이 얼굴 검출만 계속합니다.
+      final list_ConsentedProfiles =
+          await _obj_Recognition.GetRecognitionProfiles();
+      if (!mounted ||
+          int_Generation != _int_Generation ||
+          !_bool_Active ||
+          !_bool_Requested ||
+          _bool_DialogOpen) {
         return;
       }
-    }
-    if (DateTime.now().difference(_dt_LastRecognition).inMilliseconds < 500) {
-      return;
-    }
-    _dt_LastRecognition = DateTime.now();
-    try {
+      if (_obj_Registration == null && list_ConsentedProfiles.isEmpty) {
+        setState(
+          () => _str_RecognitionStatus = AppLanguage.GetText(
+            'employeeconsent.no_recognition',
+          ),
+        );
+        return;
+      }
+      final String? str_Quality = FaceRecognitionService.ValidateFace(
+        obj_Result,
+      );
+      if (str_Quality != null) {
+        _obj_Feedback.Reset();
+        _obj_Enrollment?.ResetStability();
+        setState(() {
+          _str_RecognitionStatus = str_Quality;
+          _obj_Confirmation = null;
+        });
+        return;
+      }
+      if (_obj_Registration != null && !_obj_Registration!.IsAdditionalSample) {
+        final obj_Enrollment = _obj_Enrollment!;
+        final bool bool_PoseReady = obj_Enrollment.ValidatePose(
+          obj_Result.Faces.single.headEulerAngleY,
+          DateTime.now(),
+        );
+        setState(() => _str_RecognitionStatus = obj_Enrollment.PoseGuide);
+        if (!bool_PoseReady) {
+          return;
+        }
+      }
+      if (DateTime.now().difference(_dt_LastRecognition).inMilliseconds < 500) {
+        return;
+      }
+      _dt_LastRecognition = DateTime.now();
       final obj_Frame = FaceFrame(
         Bytes: Uint8List.fromList(Obj_Image.planes.single.bytes),
         Width: Obj_Image.width,
@@ -445,7 +460,7 @@ class _FaceDetectionPageState extends State<FaceDetectionPage>
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: AppText(_str_RecognitionStatus)));
       } else {
-        final List<FaceProfile> list_Profiles = _obj_Recognition.GetProfiles();
+        final List<FaceProfile> list_Profiles = list_ConsentedProfiles;
         final FaceConsensus obj_Match = FaceConsensus.GetMatch(
           dic_Embeddings,
           list_Profiles,

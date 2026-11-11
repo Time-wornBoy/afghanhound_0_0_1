@@ -1,10 +1,17 @@
 // ignore_for_file: non_constant_identifier_names
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:afghanhound_0_0_1/features/face_recognition/employee_consent.dart';
+
 import 'package:afghanhound_0_0_1/features/face_recognition/face_profile.dart';
 import 'package:afghanhound_0_0_1/features/face_recognition/face_profiles_page.dart';
 import 'package:afghanhound_0_0_1/features/face_recognition/face_recognition_service.dart';
 import 'package:afghanhound_0_0_1/features/face_recognition/face_registration_dialog.dart';
+
+class TestConsentStore extends EmployeeConsentStore {
+  @override
+  Future<Set<String>> GetAcceptedIDs() async => {'001'};
+}
 
 class TestFaceService extends FaceRecognitionService {
   TestFaceService(this._list_Profiles);
@@ -38,6 +45,7 @@ void main() {
                     .push<FaceRegistrationRequest>(
                       MaterialPageRoute(
                         builder: (_) => FaceProfilesPage(
+                          ConsentStore: TestConsentStore(),
                           Service: TestFaceService([GetProfile(1)]),
                         ),
                       ),
@@ -66,7 +74,10 @@ void main() {
   ) async {
     await Obj_Tester.pumpWidget(
       MaterialApp(
-        home: FaceProfilesPage(Service: TestFaceService([GetProfile(5)])),
+        home: FaceProfilesPage(
+          Service: TestFaceService([GetProfile(5)]),
+          ConsentStore: TestConsentStore(),
+        ),
       ),
     );
     await Obj_Tester.tap(find.text('테스트 사용자'));

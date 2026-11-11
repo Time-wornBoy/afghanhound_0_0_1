@@ -18,8 +18,8 @@ class AttendanceSummary {
   static List<DateTime> GetMonths(DateTime Dt_Now) {
     final dt_KST = GetKST(Dt_Now);
     return List.generate(
-      3,
-      (int_Index) => DateTime.utc(dt_KST.year, dt_KST.month - int_Index - 1),
+      4,
+      (int_Index) => DateTime.utc(dt_KST.year, dt_KST.month - int_Index),
     );
   }
 

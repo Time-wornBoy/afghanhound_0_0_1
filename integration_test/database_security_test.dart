@@ -101,7 +101,7 @@ void main() {
       // An interrupted export must be safely retried from the untouched source.
       await File('$str_Encrypted.migrating').writeAsString('incomplete export');
       final obj_Encrypted = await FaceDatabase().GetDatabase();
-      expect(await obj_Encrypted.getVersion(), 8);
+      expect(await obj_Encrypted.getVersion(), 9);
       for (final str_Table in list_Tables) {
         expect(
           await obj_Encrypted.query(str_Table),

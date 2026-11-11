@@ -6,6 +6,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'face_profile.dart';
 import 'face_database.dart';
 import 'face_model.dart';
+import 'employee_consent.dart';
 
 class FaceProfileStore {
   FaceProfileStore({FlutterSecureStorage? Obj_Storage})
@@ -112,6 +113,23 @@ class FaceProfileStore {
       await obj_Transaction.rawInsert(
         'INSERT OR REPLACE INTO UserStatus (UserKey, IsActive) VALUES (?, ?)',
         [Str_UserID, bool_Active ? 1 : 0],
+      );
+    });
+  }
+
+  Future<void> DeleteProfile(String Str_UserID) async {
+    await Initialize();
+    final obj_Database = await _obj_Database.GetDatabase();
+    await obj_Database.transaction((obj_Transaction) async {
+      await EmployeeConsentStore.SetWithdrawn(
+        obj_Transaction,
+        Str_UserID,
+        'face_registration_deleted',
+      );
+      await obj_Transaction.delete(
+        'Users',
+        where: 'UserKey = ?',
+        whereArgs: [Str_UserID],
       );
     });
   }

@@ -12,7 +12,7 @@ class ConsentDocument {
   static List<ConsentDocument> GetCurrent() => [
     ConsentDocument(
       'privacy',
-      '2026-11-11.1',
+      '2026-11-11.2',
       AppLanguage.GetText('legal.privacy'),
       AppLanguage.GetText('legal.privacy_body'),
     ),

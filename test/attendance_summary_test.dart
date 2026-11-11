@@ -102,8 +102,9 @@ void main() {
       4 * 3600,
     );
   });
-  test('Previous three months use KST and roll across year boundaries', () {
+  test('Current and previous three months use KST across year boundaries', () {
     expect(AttendanceSummary.GetMonths(DateTime.utc(2026, 12, 31, 15)), [
+      DateTime.utc(2027, 1),
       DateTime.utc(2026, 12),
       DateTime.utc(2026, 11),
       DateTime.utc(2026, 10),

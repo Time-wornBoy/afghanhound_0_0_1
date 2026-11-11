@@ -21,7 +21,7 @@ class FaceDatabase {
   Future<Database> OpenDatabase() async {
     try {
       final obj_Options = OpenDatabaseOptions(
-        version: 8,
+        version: 9,
         onConfigure: (obj_Database) async {
           await obj_Database.execute('PRAGMA foreign_keys = ON');
         },
@@ -51,6 +51,7 @@ class FaceDatabase {
           await SetManualAttendanceSchema(obj_Database);
           await SetUserStatusSchema(obj_Database);
           await SetConsentSchema(obj_Database);
+          await SetEmployeeConsentSchema(obj_Database);
         },
         onUpgrade: (obj_Database, int_Previous, int_Current) async {
           if (int_Previous < 2) {
@@ -71,6 +72,7 @@ class FaceDatabase {
           if (int_Previous < 6) await SetManualAttendanceSchema(obj_Database);
           if (int_Previous < 7) await SetUserStatusSchema(obj_Database);
           if (int_Previous < 8) await SetConsentSchema(obj_Database);
+          if (int_Previous < 9) await SetEmployeeConsentSchema(obj_Database);
         },
       );
       final obj_Factory = TestFactory;
@@ -88,6 +90,27 @@ class FaceDatabase {
       _future_Database = null;
       rethrow;
     }
+  }
+
+  static Future<void> SetEmployeeConsentSchema(
+    DatabaseExecutor Obj_Database,
+  ) async {
+    // No cascading FK: replacing profile rows must not erase consent evidence.
+    await Obj_Database.execute('''CREATE TABLE EmployeeConsents (
+      ConsentKey INTEGER PRIMARY KEY AUTOINCREMENT,
+      UserKey TEXT NOT NULL,
+      EmployeeName TEXT NOT NULL,
+      ControllerName TEXT NOT NULL,
+      DocumentVersion TEXT NOT NULL,
+      LanguageCode TEXT NOT NULL,
+      DocumentText TEXT NOT NULL,
+      AcceptedAtUTC INTEGER NOT NULL,
+      WithdrawnAtUTC INTEGER,
+      WithdrawalReason TEXT
+    )''');
+    await Obj_Database.execute(
+      'CREATE INDEX EmployeeConsentUser ON EmployeeConsents(UserKey, ConsentKey)',
+    );
   }
 
   static Future<void> SetConsentSchema(DatabaseExecutor Obj_Database) async {

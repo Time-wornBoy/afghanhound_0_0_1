@@ -14,6 +14,7 @@ import 'face_profile_store.dart';
 import 'face_model.dart';
 import 'face_consensus.dart';
 import 'face_sample_policy.dart';
+import 'employee_consent.dart';
 
 class FaceRecognitionService {
   FaceRecognitionService({FaceProfileStore? Obj_Store})
@@ -30,6 +31,19 @@ class FaceRecognitionService {
   final Map<String, DateTime> _dic_LastUsage = {};
 
   List<FaceProfile> GetProfiles() => List.unmodifiable(_list_Profiles);
+
+  Future<List<FaceProfile>> GetRecognitionProfiles({
+    bool IncludeInactive = false,
+  }) async {
+    final set_Accepted = await EmployeeConsentStore().GetAcceptedIDs();
+    return GetProfiles()
+        .where(
+          (obj_Profile) =>
+              (IncludeInactive || obj_Profile.IsActive) &&
+              set_Accepted.contains(obj_Profile.UserID),
+        )
+        .toList();
+  }
 
   Future<void> Initialize() => _future_Initialization ??= LoadModel();
 
@@ -253,6 +267,8 @@ class FaceRecognitionService {
   }
 
   Future<void> SetProfile(FaceProfile Obj_Profile) async {
+    await EmployeeConsentStore().ValidateAccepted(Obj_Profile.UserID);
+    final list_Consented = await GetRecognitionProfiles(IncludeInactive: true);
     if (_bool_Writing || _bool_Closed || _obj_Interpreter == null) {
       throw StateError('저장할 준비가 되지 않았습니다.');
     }
@@ -263,9 +279,9 @@ class FaceRecognitionService {
     }
     if (_list_Profiles.length >= 100) throw StateError('등록 한도는 100명입니다.');
     for (final List<double> list_Sample in Obj_Profile.Embeddings) {
-      ValidateSampleOwner(list_Sample, _list_Profiles);
+      ValidateSampleOwner(list_Sample, list_Consented);
     }
-    ValidateExtraOwner(Obj_Profile, _list_Profiles);
+    ValidateExtraOwner(Obj_Profile, list_Consented);
     _bool_Writing = true;
     try {
       final List<FaceProfile> list_Updated = [..._list_Profiles, Obj_Profile];
@@ -299,8 +315,9 @@ class FaceRecognitionService {
       final List<FaceProfile> list_Updated = _list_Profiles
           .where((obj_Item) => obj_Item.UserID != Str_UserID)
           .toList();
-      await _obj_Store.SetProfiles(list_Updated);
+      await _obj_Store.DeleteProfile(Str_UserID);
       _list_Profiles = list_Updated;
+      _dic_LastUsage.remove(Str_UserID);
     } finally {
       _bool_Writing = false;
     }
@@ -341,6 +358,8 @@ class FaceRecognitionService {
     List<double> list_Embedding, {
     Map<String, List<double>> Dic_Extra = const {},
   }) async {
+    await EmployeeConsentStore().ValidateAccepted(Str_UserID);
+    final list_Consented = await GetRecognitionProfiles(IncludeInactive: true);
     if (_bool_Writing || _bool_Closed || _obj_Interpreter == null) {
       throw StateError('저장할 준비가 되지 않았습니다.');
     }
@@ -350,7 +369,7 @@ class FaceRecognitionService {
     if (int_Index < 0) throw StateError('등록 대상을 찾을 수 없습니다.');
     ValidateSampleOwner(
       list_Embedding,
-      _list_Profiles
+      list_Consented
           .where((obj_Item) => obj_Item.UserID != Str_UserID)
           .toList(),
     );
@@ -360,7 +379,7 @@ class FaceRecognitionService {
     );
     ValidateExtraOwner(
       obj_Updated,
-      _list_Profiles
+      list_Consented
           .where((obj_Item) => obj_Item.UserID != Str_UserID)
           .toList(),
     );
@@ -379,6 +398,7 @@ class FaceRecognitionService {
     String Str_UserID,
     Map<String, List<double>> dic_Embeddings,
   ) async {
+    await EmployeeConsentStore().ValidateAccepted(Str_UserID);
     if (_bool_Writing || _bool_Closed) return;
     final dt_Now = DateTime.now();
     final dt_Last = _dic_LastUsage[Str_UserID];
@@ -408,6 +428,8 @@ class FaceRecognitionService {
     String Str_UserID,
     Map<String, List<double>> dic_Embeddings,
   ) async {
+    await EmployeeConsentStore().ValidateAccepted(Str_UserID);
+    final list_Consented = await GetRecognitionProfiles(IncludeInactive: true);
     if (_bool_Writing || _bool_Closed || _obj_Interpreter == null) {
       throw StateError('잠시 후 다시 시도해 주세요.');
     }
@@ -419,7 +441,7 @@ class FaceRecognitionService {
       _list_Profiles[int_Index],
       dic_Embeddings,
     );
-    final list_Others = _list_Profiles
+    final list_Others = list_Consented
         .where((obj_Item) => obj_Item.UserID != Str_UserID)
         .toList();
     final list_Mobile = dic_Embeddings[FaceModel.Mobile.ID]!;

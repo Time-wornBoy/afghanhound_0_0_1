@@ -168,7 +168,7 @@ void main() {
     );
     await obj_Old.close();
     final obj_New = await FaceDatabase().GetDatabase();
-    expect(await obj_New.getVersion(), 8);
+    expect(await obj_New.getVersion(), 9);
     expect((await obj_New.query('Users')).single['UserKey'], 'legacy');
     expect(await obj_New.query('AttendanceRecords'), isEmpty);
   });

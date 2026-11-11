@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../../common/app_language.dart';
+import 'employee_consent_page.dart';
 
 class FaceRegistrationRequest {
   const FaceRegistrationRequest(
@@ -39,6 +40,7 @@ class FaceRegistrationDialog extends StatefulWidget {
 class _FaceRegistrationDialogState extends State<FaceRegistrationDialog> {
   final GlobalKey<FormState> _obj_FormKey = GlobalKey<FormState>();
   final TextEditingController _obj_NameController = TextEditingController();
+  bool _bool_Opening = false;
   @override
   void dispose() {
     _obj_NameController.dispose();
@@ -76,17 +78,33 @@ class _FaceRegistrationDialogState extends State<FaceRegistrationDialog> {
         child: const AppText('message.cancel'),
       ),
       FilledButton(
-        onPressed: () {
-          if (_obj_FormKey.currentState!.validate()) {
-            Navigator.pop(
-              Obj_Context,
-              FaceRegistrationRequest(
-                FaceRegistrationRequest.GetUserKey(widget.ExistingIDs),
-                _obj_NameController.text.trim(),
-              ),
-            );
-          }
-        },
+        onPressed: _bool_Opening
+            ? null
+            : () async {
+                if (_obj_FormKey.currentState!.validate()) {
+                  setState(() => _bool_Opening = true);
+                  final str_UserID = FaceRegistrationRequest.GetUserKey(
+                    widget.ExistingIDs,
+                  );
+                  final str_Name = _obj_NameController.text.trim();
+                  final bool? bool_Accepted = await Navigator.of(Obj_Context)
+                      .push<bool>(
+                        MaterialPageRoute(
+                          builder: (_) => EmployeeConsentPage(
+                            UserID: str_UserID,
+                            Name: str_Name,
+                          ),
+                        ),
+                      );
+                  if (!Obj_Context.mounted) return;
+                  setState(() => _bool_Opening = false);
+                  if (bool_Accepted != true) return;
+                  Navigator.pop(
+                    Obj_Context,
+                    FaceRegistrationRequest(str_UserID, str_Name),
+                  );
+                }
+              },
         child: const AppText('message.begin_registration'),
       ),
     ],
