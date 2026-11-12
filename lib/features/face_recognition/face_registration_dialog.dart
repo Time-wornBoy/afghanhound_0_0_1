@@ -3,7 +3,6 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
-import '../../common/app_language.dart';
 import 'employee_consent_page.dart';
 
 class FaceRegistrationRequest {
@@ -38,75 +37,18 @@ class FaceRegistrationDialog extends StatefulWidget {
 }
 
 class _FaceRegistrationDialogState extends State<FaceRegistrationDialog> {
-  final GlobalKey<FormState> _obj_FormKey = GlobalKey<FormState>();
-  final TextEditingController _obj_NameController = TextEditingController();
-  bool _bool_Opening = false;
+  late final String _str_UserID = FaceRegistrationRequest.GetUserKey(
+    widget.ExistingIDs,
+  );
   @override
-  void dispose() {
-    _obj_NameController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext Obj_Context) => AlertDialog(
-    title: const AppText('message.register_face'),
-    content: SingleChildScrollView(
-      child: Form(
-        key: _obj_FormKey,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const AppText('message.capture_front_left_and_right_views_turn'),
-            TextFormField(
-              controller: _obj_NameController,
-              maxLength: 80,
-              decoration: InputDecoration(
-                labelText: AppLanguage.GetText('person.name'),
-              ),
-              validator: (str_Value) =>
-                  str_Value == null || str_Value.trim().isEmpty
-                  ? AppLanguage.GetText('message.please_enter_a_name')
-                  : null,
-            ),
-          ],
-        ),
+  Widget build(BuildContext Obj_Context) => Dialog.fullscreen(
+    child: EmployeeConsentPage(
+      UserID: _str_UserID,
+      Name: '',
+      OnAccepted: (str_Name) => Navigator.pop(
+        Obj_Context,
+        FaceRegistrationRequest(_str_UserID, str_Name),
       ),
     ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(Obj_Context),
-        child: const AppText('message.cancel'),
-      ),
-      FilledButton(
-        onPressed: _bool_Opening
-            ? null
-            : () async {
-                if (_obj_FormKey.currentState!.validate()) {
-                  setState(() => _bool_Opening = true);
-                  final str_UserID = FaceRegistrationRequest.GetUserKey(
-                    widget.ExistingIDs,
-                  );
-                  final str_Name = _obj_NameController.text.trim();
-                  final bool? bool_Accepted = await Navigator.of(Obj_Context)
-                      .push<bool>(
-                        MaterialPageRoute(
-                          builder: (_) => EmployeeConsentPage(
-                            UserID: str_UserID,
-                            Name: str_Name,
-                          ),
-                        ),
-                      );
-                  if (!Obj_Context.mounted) return;
-                  setState(() => _bool_Opening = false);
-                  if (bool_Accepted != true) return;
-                  Navigator.pop(
-                    Obj_Context,
-                    FaceRegistrationRequest(str_UserID, str_Name),
-                  );
-                }
-              },
-        child: const AppText('message.begin_registration'),
-      ),
-    ],
   );
 }

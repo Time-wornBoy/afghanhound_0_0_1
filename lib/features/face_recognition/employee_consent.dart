@@ -5,7 +5,7 @@ import '../../common/app_language.dart';
 import 'face_database.dart';
 
 class EmployeeConsentStore {
-  static const String str_Version = '2026-11-11.1';
+  static const String str_Version = '2026-11-12.1';
   final FaceDatabase _obj_Database = FaceDatabase();
 
   Future<List<Map<String, Object?>>> GetRecords({String? UserID}) async =>
@@ -60,7 +60,8 @@ class EmployeeConsentStore {
         'ControllerName': Str_Controller.trim(),
         'DocumentVersion': str_Version,
         'LanguageCode': AppLanguage.LocaleValue.value.languageCode,
-        'DocumentText': AppLanguage.GetText('employeeconsent.body'),
+        'DocumentText':
+            '${AppLanguage.GetText('privacy.local_only')}\n\n${AppLanguage.GetText('employeeconsent.summary')}\n\n${AppLanguage.GetText('employeeconsent.body')}',
         'AcceptedAtUTC': DateTime.now().toUtc().millisecondsSinceEpoch,
       });
     });

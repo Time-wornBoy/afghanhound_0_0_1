@@ -2,6 +2,8 @@
 import 'package:flutter/material.dart';
 
 import '../../common/app_language.dart';
+import '../../common/app_help_icon.dart';
+import '../../common/business_profile.dart';
 import 'employee_consent.dart';
 
 class EmployeeConsentPage extends StatefulWidget {
@@ -10,29 +12,59 @@ class EmployeeConsentPage extends StatefulWidget {
     required this.UserID,
     required this.Name,
     this.Store,
+    this.OnAccepted,
   });
   final String UserID;
   final String Name;
   final EmployeeConsentStore? Store;
+  final ValueChanged<String>? OnAccepted;
   @override
   State<EmployeeConsentPage> createState() => _EmployeeConsentPageState();
 }
 
 class _EmployeeConsentPageState extends State<EmployeeConsentPage> {
-  final TextEditingController _obj_Controller = TextEditingController();
+  final GlobalKey<FormState> _obj_Form = GlobalKey<FormState>();
+  late final TextEditingController _obj_Name = TextEditingController(
+    text: widget.Name,
+  );
+  String _str_Business = '';
+  bool _bool_Loading = true;
   bool _bool_Accepted = false;
   bool _bool_Saving = false;
   bool _bool_Error = false;
   @override
+  void initState() {
+    super.initState();
+    GetBusiness();
+  }
+
+  Future<void> GetBusiness() async {
+    setState(() {
+      _bool_Loading = true;
+      _bool_Error = false;
+    });
+    try {
+      final str_Business = await BusinessProfile.GetName();
+      if (mounted) setState(() => _str_Business = str_Business);
+    } catch (_) {
+      if (mounted) setState(() => _bool_Error = true);
+    } finally {
+      if (mounted) setState(() => _bool_Loading = false);
+    }
+  }
+
+  @override
   void dispose() {
-    _obj_Controller.dispose();
+    _obj_Name.dispose();
     super.dispose();
   }
 
   Future<void> SetAccepted() async {
     if (_bool_Saving ||
+        _bool_Loading ||
         !_bool_Accepted ||
-        _obj_Controller.text.trim().isEmpty) {
+        _str_Business.isEmpty ||
+        !_obj_Form.currentState!.validate()) {
       return;
     }
     setState(() {
@@ -40,12 +72,18 @@ class _EmployeeConsentPageState extends State<EmployeeConsentPage> {
       _bool_Error = false;
     });
     try {
+      final str_Name = _obj_Name.text.trim();
       await (widget.Store ?? EmployeeConsentStore()).SetAccepted(
         widget.UserID,
-        widget.Name,
-        _obj_Controller.text,
+        str_Name,
+        _str_Business,
       );
-      if (mounted) Navigator.pop(context, true);
+      if (!mounted) return;
+      if (widget.OnAccepted != null) {
+        widget.OnAccepted!(str_Name);
+      } else {
+        Navigator.pop(context, true);
+      }
     } catch (_) {
       if (mounted) setState(() => _bool_Error = true);
     } finally {
@@ -57,52 +95,132 @@ class _EmployeeConsentPageState extends State<EmployeeConsentPage> {
   Widget build(BuildContext Obj_Context) => PopScope(
     canPop: !_bool_Saving,
     child: Scaffold(
-      appBar: AppBar(title: const AppText('employeeconsent.title')),
+      appBar: AppBar(
+        title: AppText(
+          widget.Name.isEmpty
+              ? 'message.register_face'
+              : 'employeeconsent.title',
+        ),
+      ),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(20),
           children: [
-            Text(
-              widget.Name,
-              style: Theme.of(Obj_Context).textTheme.titleLarge,
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const AppText('business.name'),
+                      if (_bool_Loading)
+                        const LinearProgressIndicator()
+                      else
+                        Text(
+                          _str_Business.isEmpty
+                              ? AppLanguage.GetText('business.missing')
+                              : _str_Business,
+                          style: Theme.of(Obj_Context).textTheme.titleLarge,
+                        ),
+                    ],
+                  ),
+                ),
+                const AppHelpIcon(Message: 'help.business'),
+              ],
             ),
             const SizedBox(height: 12),
-            const AppText('employeeconsent.handoff'),
-            TextField(
-              controller: _obj_Controller,
-              enabled: !_bool_Saving,
-              maxLength: 80,
-              decoration: InputDecoration(
-                labelText: AppLanguage.GetText('employeeconsent.controller'),
+            Form(
+              key: _obj_Form,
+              child: TextFormField(
+                controller: _obj_Name,
+                maxLength: 80,
+                readOnly: widget.Name.isNotEmpty,
+                enabled: !_bool_Saving,
+                decoration: InputDecoration(
+                  labelText: AppLanguage.GetText('person.name'),
+                  suffixIcon: const AppHelpIcon(Message: 'help.employee_name'),
+                ),
+                onChanged: (_) => setState(() => _bool_Accepted = false),
+                validator: (str_Value) =>
+                    str_Value == null || str_Value.trim().isEmpty
+                    ? AppLanguage.GetText('message.please_enter_a_name')
+                    : null,
               ),
-              onChanged: (_) => setState(() {}),
             ),
-            const SizedBox(height: 16),
-            SelectableText(AppLanguage.GetText('employeeconsent.body')),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: AppText(
+                  'privacy.local_only',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: Theme.of(Obj_Context).colorScheme.primary,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            const AppText('employeeconsent.summary'),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                onPressed: _bool_Saving
+                    ? null
+                    : () => Navigator.of(context).push<void>(
+                        MaterialPageRoute(
+                          builder: (_) => Scaffold(
+                            appBar: AppBar(
+                              title: const AppText('employeeconsent.title'),
+                            ),
+                            body: SafeArea(
+                              child: SingleChildScrollView(
+                                padding: const EdgeInsets.all(20),
+                                child: SelectableText(
+                                  AppLanguage.GetText('employeeconsent.body'),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                child: const AppText('employeeconsent.full_text'),
+              ),
+            ),
             CheckboxListTile(
               value: _bool_Accepted,
+              contentPadding: EdgeInsets.zero,
               title: const AppText('employeeconsent.accept'),
               onChanged: _bool_Saving
                   ? null
                   : (bool_Value) =>
                         setState(() => _bool_Accepted = bool_Value == true),
             ),
-            if (_bool_Error) const AppText('legal.error'),
+            if (_bool_Error) ...[
+              const AppText('legal.error'),
+              if (_str_Business.isEmpty)
+                TextButton(
+                  onPressed: GetBusiness,
+                  child: const AppText('pin.retry'),
+                ),
+            ],
             FilledButton(
               onPressed:
                   _bool_Saving ||
+                      _bool_Loading ||
                       !_bool_Accepted ||
-                      _obj_Controller.text.trim().isEmpty
+                      _str_Business.isEmpty
                   ? null
                   : SetAccepted,
               child: AppText(
-                _bool_Saving ? 'legal.saving' : 'employeeconsent.save',
+                _bool_Saving
+                    ? 'legal.saving'
+                    : widget.Name.isEmpty
+                    ? 'employeeconsent.begin'
+                    : 'employeeconsent.save',
               ),
             ),
             TextButton(
-              onPressed: _bool_Saving
-                  ? null
-                  : () => Navigator.pop(context, false),
+              onPressed: _bool_Saving ? null : () => Navigator.pop(context),
               child: const AppText('employeeconsent.decline'),
             ),
           ],

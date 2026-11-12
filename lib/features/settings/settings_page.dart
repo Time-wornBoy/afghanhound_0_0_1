@@ -3,35 +3,46 @@ import 'package:flutter/material.dart';
 
 import '../../common/app_language.dart';
 import '../../common/admin_pin.dart';
+import '../../common/app_tour.dart';
 import '../../common/app_theme.dart';
 import '../../common/app_consent_page.dart';
-import '../../common/app_guide_page.dart';
 import '../face_recognition/employee_consent_page.dart';
 import '../face_recognition/face_profiles_page.dart';
 import '../face_recognition/face_recognition_service.dart';
 import '../face_recognition/face_registration_dialog.dart';
 
 class SettingsPage extends StatelessWidget {
-  const SettingsPage({super.key, required this.Service});
+  SettingsPage({super.key, required this.Service, this.Navigation});
   final FaceRecognitionService Service;
+  final Widget? Navigation;
+  final GlobalKey _obj_LanguageKey = GlobalKey();
+  final GlobalKey _obj_PINKey = GlobalKey();
   @override
   Widget build(BuildContext Obj_Context) => Scaffold(
-    appBar: AppBar(title: const AppText('settings.title')),
+    appBar: AppBar(leading: Navigation, title: const AppText('settings.title')),
     body: ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: () => AppTour.Show(Obj_Context, [
+              AppTourStep(
+                _obj_LanguageKey,
+                'language.title',
+                'tour.settings_language',
+              ),
+              AppTourStep(_obj_PINKey, 'settings.pin', 'tour.settings_pin'),
+            ]),
+            icon: const Icon(Icons.help_outline),
+            label: const AppText('tour.open'),
+          ),
+        ),
         Card(
           margin: EdgeInsets.zero,
           child: Column(
             children: [
               const ThemeModeTile(),
-              ListTile(
-                leading: const Icon(Icons.help_outline),
-                title: const AppText('guide.title'),
-                onTap: () => Navigator.of(Obj_Context).push<void>(
-                  MaterialPageRoute(builder: (_) => const AppGuidePage()),
-                ),
-              ),
               ListTile(
                 leading: const Icon(Icons.fact_check_outlined),
                 title: const AppText('employeeconsent.history'),
@@ -63,12 +74,13 @@ class SettingsPage extends StatelessWidget {
                   }
                 },
               ),
-              const ListTile(
-                leading: Icon(Icons.language),
-                title: AppText('language.title'),
-                trailing: LanguageButton(),
+              Padding(
+                key: _obj_LanguageKey,
+                padding: const EdgeInsets.all(16),
+                child: const LanguageButton(),
               ),
               ListTile(
+                key: _obj_PINKey,
                 leading: const Icon(Icons.lock),
                 title: const AppText('settings.pin'),
                 onTap: () async {

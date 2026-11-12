@@ -96,13 +96,17 @@ void main() {
     );
     await obj_Tester.tap(find.text('Open'));
     await obj_Tester.pumpAndSettle();
-    await obj_Tester.enterText(find.byType(TextField).at(0), '0123');
-    await obj_Tester.enterText(find.byType(TextField).at(1), '0124');
+    await obj_Tester.enterText(
+      find.byKey(const ValueKey('business.name')),
+      '테스트 매장',
+    );
+    await obj_Tester.enterText(find.byType(TextField).at(1), '0123');
+    await obj_Tester.enterText(find.byType(TextField).at(2), '0124');
     await obj_Tester.tap(find.byType(FilledButton));
     await obj_Tester.pumpAndSettle();
     expect(await AdminPIN.GetConfigured(), isFalse);
     expect(find.text('PIN이 일치하지 않습니다.'), findsOneWidget);
-    await obj_Tester.enterText(find.byType(TextField).at(1), '0123');
+    await obj_Tester.enterText(find.byType(TextField).at(2), '0123');
     await obj_Tester.tap(find.byType(FilledButton));
     await obj_Tester.pumpAndSettle();
     expect(await AdminPIN.ValidatePIN('0123'), isTrue);

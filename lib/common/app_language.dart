@@ -202,29 +202,35 @@ class LanguageButton extends StatelessWidget {
   @override
   Widget build(BuildContext Obj_Context) => ValueListenableBuilder<Locale>(
     valueListenable: AppLanguage.LocaleValue,
-    builder: (obj_Context, obj_Locale, obj_Child) => PopupMenuButton<String>(
-      tooltip: AppLanguage.GetText('language.title'),
-      icon: const Icon(Icons.language),
-      initialValue: AppLanguage.LocaleValue.value.languageCode,
-      itemBuilder: (_) => const [
-        PopupMenuItem(value: 'ko', child: Text('한국어')),
-        PopupMenuItem(value: 'en', child: Text('English')),
-      ],
-      onSelected: (str_Code) async {
-        try {
-          await AppLanguage.SetLanguage(str_Code);
-        } catch (_) {
-          if (Obj_Context.mounted) {
-            ScaffoldMessenger.of(Obj_Context).showSnackBar(
-              const SnackBar(
-                content: AppText(
-                  'message.could_not_save_the_language_please_try',
-                ),
-              ),
-            );
-          }
-        }
-      },
-    ),
+    builder: (obj_Context, obj_Locale, obj_Child) =>
+        DropdownButtonFormField<String>(
+          decoration: InputDecoration(
+            labelText: AppLanguage.GetText('language.title'),
+            prefixIcon: const Icon(Icons.language),
+          ),
+          key: ValueKey(obj_Locale.languageCode),
+          isExpanded: true,
+          initialValue: AppLanguage.LocaleValue.value.languageCode,
+          items: const [
+            DropdownMenuItem(value: 'ko', child: Text('한국어')),
+            DropdownMenuItem(value: 'en', child: Text('English')),
+          ],
+          onChanged: (str_Code) async {
+            if (str_Code == null) return;
+            try {
+              await AppLanguage.SetLanguage(str_Code);
+            } catch (_) {
+              if (Obj_Context.mounted) {
+                ScaffoldMessenger.of(Obj_Context).showSnackBar(
+                  const SnackBar(
+                    content: AppText(
+                      'message.could_not_save_the_language_please_try',
+                    ),
+                  ),
+                );
+              }
+            }
+          },
+        ),
   );
 }

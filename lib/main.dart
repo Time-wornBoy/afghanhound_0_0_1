@@ -8,7 +8,7 @@ import 'common/admin_pin.dart';
 import 'common/admin_session.dart';
 import 'common/app_consent.dart';
 import 'common/app_consent_page.dart';
-import 'common/app_guide_page.dart';
+import 'common/business_profile.dart';
 import 'features/face_detection/face_detection_page.dart';
 
 Future<void> main() async {
@@ -65,26 +65,23 @@ class _AttendanceIntroPageState extends State<AttendanceIntroPage> {
     if (!mounted) return;
     try {
       final bool bool_Configured = await AdminPIN.GetConfigured();
+      final bool bool_BusinessMissing =
+          (await BusinessProfile.GetName()).isEmpty;
       if (!mounted) return;
-      if (!bool_Configured) {
+      if (!bool_Configured || bool_BusinessMissing) {
+        if (bool_Configured) {
+          if (!await AdminPIN.ShowVerification(context)) {
+            if (mounted) setState(() => _str_Error = 'business.required');
+            return;
+          }
+          if (!mounted) return;
+        }
         final bool? bool_Saved = await Navigator.of(context).push<bool>(
           MaterialPageRoute(builder: (_) => const AdminPINPage(Setup: true)),
         );
         if (!mounted) return;
         if (bool_Saved != true) {
           setState(() => _str_Error = 'pin.required');
-          return;
-        }
-      }
-      if (!mounted) return;
-      if (!await AppGuideStore.GetCompleted()) {
-        if (!mounted) return;
-        final bool? bool_Completed = await Navigator.of(context).push<bool>(
-          MaterialPageRoute(builder: (_) => const AppGuidePage(Initial: true)),
-        );
-        if (!mounted) return;
-        if (bool_Completed != true) {
-          setState(() => _str_Error = 'guide.required');
           return;
         }
       }

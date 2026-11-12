@@ -7,6 +7,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../common/app_language.dart';
+import '../../common/app_help_icon.dart';
+import '../../common/admin_workspace.dart';
+import '../../common/app_tour.dart';
 
 import 'package:flutter/services.dart';
 
@@ -15,10 +18,8 @@ import 'face_detection_service.dart';
 import '../face_recognition/face_profile.dart';
 import '../face_recognition/face_recognition_service.dart';
 import '../face_recognition/face_registration_dialog.dart';
-import '../settings/settings_page.dart';
 import '../../common/admin_pin.dart';
 import '../../common/admin_session.dart';
-import '../attendance/attendance_monthly_page.dart';
 import '../face_recognition/face_model.dart';
 import '../face_recognition/face_consensus.dart';
 import '../face_recognition/face_enrollment.dart';
@@ -27,7 +28,6 @@ import '../face_recognition/face_confirmation.dart';
 import '../face_recognition/face_confirmation_overlay.dart';
 import '../face_recognition/face_preprocessor.dart';
 import '../attendance/attendance_store.dart';
-import '../attendance/attendance_page.dart';
 import '../attendance/attendance_ad_gate.dart';
 import '../attendance/attendance_banner.dart';
 import '../attendance/attendance_feedback.dart';
@@ -63,6 +63,26 @@ class _FaceDetectionPageState extends State<FaceDetectionPage>
   FaceEnrollment? _obj_Enrollment;
   FaceConfirmation? _obj_Confirmation;
   bool _bool_Ready = false;
+  String? _str_CompletedName;
+  final GlobalKey _obj_ModeKey = GlobalKey();
+  final GlobalKey _obj_RegisterKey = GlobalKey();
+  final GlobalKey _obj_MenuKey = GlobalKey();
+
+  Future<void> ShowGuide() async {
+    _int_Generation++;
+    setState(() => _bool_DialogOpen = true);
+    try {
+      await AppTour.Show(context, [
+        AppTourStep(_obj_ModeKey, 'tour.camera_mode', 'tour.camera_mode_body'),
+        if (_bool_Ready && _bool_Requested)
+          AppTourStep(_obj_RegisterKey, '얼굴 등록', 'tour.camera_register'),
+        AppTourStep(_obj_MenuKey, 'menu.navigate', 'tour.camera_menu'),
+      ]);
+    } finally {
+      if (mounted) setState(() => _bool_DialogOpen = false);
+    }
+  }
+
   bool _bool_DialogOpen = false;
   bool _bool_Saving = false;
   int _int_Generation = 0;
@@ -309,7 +329,11 @@ class _FaceDetectionPageState extends State<FaceDetectionPage>
     DateTime dt_Captured,
     AttendanceMode obj_Mode,
   ) async {
-    if (_obj_Confirmation != null || _bool_Saving) return;
+    if (_obj_Confirmation != null ||
+        _bool_Saving ||
+        _str_CompletedName != null) {
+      return;
+    }
     try {
       // 등록 대상이 없으면 무거운 모델 추론 없이 얼굴 검출만 계속합니다.
       final list_ConsentedProfiles =
@@ -456,6 +480,10 @@ class _FaceDetectionPageState extends State<FaceDetectionPage>
           _bool_Saving = false;
           _str_RecognitionStatus =
               '${obj_Registration.Name}님 ${obj_Registration.IsAdditionalSample ? '샘플 추가' : '등록'} 완료';
+        });
+        setState(() => _str_CompletedName = obj_Registration.Name);
+        Future<void>.delayed(const Duration(seconds: 3), () {
+          if (mounted) setState(() => _str_CompletedName = null);
         });
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: AppText(_str_RecognitionStatus)));
@@ -636,8 +664,13 @@ class _FaceDetectionPageState extends State<FaceDetectionPage>
     final FaceRegistrationRequest? obj_Request = bool_Verified
         ? await Navigator.of(context).push<FaceRegistrationRequest>(
             MaterialPageRoute<FaceRegistrationRequest>(
-              builder: (_) =>
-                  AdminArea(Child: SettingsPage(Service: _obj_Recognition)),
+              builder: (_) => AdminArea(
+                Child: AdminWorkspace(
+                  Store: _obj_Attendance,
+                  Service: _obj_Recognition,
+                  Initial: 'settings',
+                ),
+              ),
             ),
           )
         : null;
@@ -673,20 +706,24 @@ class _FaceDetectionPageState extends State<FaceDetectionPage>
     QueueCameraUpdate();
     await _future_CameraOperation;
     if (!mounted) return;
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute(
-        builder: (_) => AttendanceAdGate(
-          ValidateAccess: AdminPIN.ShowVerification,
-          Child: Monthly
-              ? AttendanceMonthlyPage(Store: _obj_Attendance)
-              : AttendancePage(Store: _obj_Attendance),
-        ),
-      ),
-    );
+    final obj_Request = await Navigator.of(context)
+        .push<FaceRegistrationRequest>(
+          MaterialPageRoute(
+            builder: (_) => AttendanceAdGate(
+              ValidateAccess: AdminPIN.ShowVerification,
+              Child: AdminWorkspace(
+                Store: _obj_Attendance,
+                Service: _obj_Recognition,
+                Initial: Monthly ? 'monthly' : 'history',
+              ),
+            ),
+          ),
+        );
     if (!mounted) return;
     setState(() {
       _bool_DialogOpen = false;
-      _bool_Requested = bool_Resume;
+      _bool_Requested = bool_Resume || obj_Request != null;
+      _obj_Registration = obj_Request;
       _str_RecognitionStatus =
           '${_obj_AttendanceMode.Label} 모드입니다. 정면을 바라봐 주세요.';
     });
@@ -704,9 +741,28 @@ class _FaceDetectionPageState extends State<FaceDetectionPage>
       bottomNavigationBar: const AttendanceBanner(),
       appBar: AppBar(
         title: const AppText('message.attendance_check_2'),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(44),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed:
+                  _bool_Saving ||
+                      _bool_DialogOpen ||
+                      _obj_Registration != null ||
+                      _obj_Confirmation != null
+                  ? null
+                  : ShowGuide,
+              icon: const Icon(Icons.help_outline),
+              label: const AppText('tour.open'),
+            ),
+          ),
+        ),
         actions: [
+          const AppHelpIcon(Message: 'help.attendance'),
           PopupMenuButton<String>(
-            icon: const Icon(Icons.more_horiz),
+            key: _obj_MenuKey,
+            icon: const Icon(Icons.menu),
             enabled:
                 !_bool_Saving &&
                 !_bool_Starting &&
@@ -763,8 +819,8 @@ class _FaceDetectionPageState extends State<FaceDetectionPage>
               ),
               if (_obj_Enrollment != null &&
                   _obj_Registration?.IsAdditionalSample == false)
-                Padding(
-                  padding: const EdgeInsets.only(top: 80, bottom: 180),
+                Positioned.fill(
+                  bottom: 76,
                   child: FaceEnrollmentGuide(
                     Enrollment: _obj_Enrollment!,
                     Status: _str_RecognitionStatus,
@@ -825,7 +881,9 @@ class _FaceDetectionPageState extends State<FaceDetectionPage>
                     ),
                   ),
                 ),
-              if (_obj_Feedback.Title == null)
+              if (_obj_Feedback.Title == null &&
+                  _obj_Registration == null &&
+                  _str_CompletedName == null)
                 Positioned(
                   left: 16,
                   right: 16,
@@ -864,6 +922,7 @@ class _FaceDetectionPageState extends State<FaceDetectionPage>
                   children: [
                     if (_bool_Ready && _bool_Requested)
                       IconButton.filled(
+                        key: _obj_RegisterKey,
                         iconSize: 28,
                         constraints: const BoxConstraints(
                           minWidth: 56,
@@ -941,65 +1000,92 @@ class _FaceDetectionPageState extends State<FaceDetectionPage>
                 left: 8,
                 right: 8,
                 child: Center(
-                  child: SegmentedButton<AttendanceMode>(
-                    showSelectedIcon: false,
-                    style: ButtonStyle(
-                      textStyle: WidgetStatePropertyAll(
-                        TextStyle(
-                          fontSize: 24 * dbl_AttendanceScale,
-                          fontWeight: FontWeight.w600,
+                  child: _str_CompletedName != null
+                      ? Container(
+                          padding: const EdgeInsets.all(20),
+                          color: Colors.black87,
+                          child: AppText(
+                            'enrollment.saved',
+                            Parameters: {'name': _str_CompletedName!},
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              color: Colors.greenAccent,
+                              fontSize: 28,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        )
+                      : _obj_Registration != null
+                      ? (_obj_Enrollment != null
+                            ? const SizedBox.shrink()
+                            : AppText(
+                                _str_RecognitionStatus,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 28,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ))
+                      : SegmentedButton<AttendanceMode>(
+                          key: _obj_ModeKey,
+                          showSelectedIcon: false,
+                          style: ButtonStyle(
+                            textStyle: WidgetStatePropertyAll(
+                              TextStyle(
+                                fontSize: 24 * dbl_AttendanceScale,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            shape: WidgetStatePropertyAll(
+                              RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                            ),
+                            padding: WidgetStatePropertyAll(
+                              EdgeInsets.symmetric(
+                                horizontal: 24,
+                                vertical: 10 * dbl_AttendanceScale,
+                              ),
+                            ),
+                            minimumSize: WidgetStatePropertyAll(
+                              Size(0, 64 * dbl_AttendanceScale),
+                            ),
+                            side: const WidgetStatePropertyAll(BorderSide.none),
+                          ),
+                          segments: const [
+                            ButtonSegment(
+                              value: AttendanceMode.checkIn,
+                              label: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: AppText('attendance.clock_in'),
+                              ),
+                            ),
+                            ButtonSegment(
+                              value: AttendanceMode.checkOut,
+                              label: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: AppText('attendance.clock_out'),
+                              ),
+                            ),
+                          ],
+                          selected: {_obj_AttendanceMode},
+                          onSelectionChanged:
+                              _bool_Saving ||
+                                  _obj_Confirmation != null ||
+                                  _obj_Registration != null ||
+                                  _bool_DialogOpen
+                              ? null
+                              : (set_Modes) => setState(() {
+                                  _int_Generation++;
+                                  _obj_Feedback.Reset();
+                                  _obj_AttendanceMode = set_Modes.single;
+                                  _obj_Confirmation = null;
+                                  _dt_LastRecognition =
+                                      DateTime.fromMillisecondsSinceEpoch(0);
+                                  _str_RecognitionStatus =
+                                      '${_obj_AttendanceMode.Label} 모드입니다. 정면을 바라봐 주세요.';
+                                }),
                         ),
-                      ),
-                      shape: WidgetStatePropertyAll(
-                        RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                      ),
-                      padding: WidgetStatePropertyAll(
-                        EdgeInsets.symmetric(
-                          horizontal: 24,
-                          vertical: 10 * dbl_AttendanceScale,
-                        ),
-                      ),
-                      minimumSize: WidgetStatePropertyAll(
-                        Size(0, 64 * dbl_AttendanceScale),
-                      ),
-                      side: const WidgetStatePropertyAll(BorderSide.none),
-                    ),
-                    segments: const [
-                      ButtonSegment(
-                        value: AttendanceMode.checkIn,
-                        label: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: AppText('attendance.clock_in'),
-                        ),
-                      ),
-                      ButtonSegment(
-                        value: AttendanceMode.checkOut,
-                        label: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: AppText('attendance.clock_out'),
-                        ),
-                      ),
-                    ],
-                    selected: {_obj_AttendanceMode},
-                    onSelectionChanged:
-                        _bool_Saving ||
-                            _obj_Confirmation != null ||
-                            _obj_Registration != null ||
-                            _bool_DialogOpen
-                        ? null
-                        : (set_Modes) => setState(() {
-                            _int_Generation++;
-                            _obj_Feedback.Reset();
-                            _obj_AttendanceMode = set_Modes.single;
-                            _obj_Confirmation = null;
-                            _dt_LastRecognition =
-                                DateTime.fromMillisecondsSinceEpoch(0);
-                            _str_RecognitionStatus =
-                                '${_obj_AttendanceMode.Label} 모드입니다. 정면을 바라봐 주세요.';
-                          }),
-                  ),
                 ),
               ),
               if (_obj_Confirmation != null)

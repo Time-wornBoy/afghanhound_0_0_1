@@ -8,6 +8,8 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'app_language.dart';
 import 'admin_session.dart';
+import 'business_profile.dart';
+import 'app_help_icon.dart';
 
 class AdminPIN {
   static const _obj_Storage = FlutterSecureStorage();
@@ -88,17 +90,38 @@ class AdminPINPage extends StatefulWidget {
 class _AdminPINPageState extends State<AdminPINPage> {
   final _obj_PIN = TextEditingController();
   final _obj_Confirmation = TextEditingController();
+  final _obj_Business = TextEditingController();
+  bool _bool_Loading = false;
   bool _bool_Busy = false;
   String? _str_Error;
+  @override
+  void initState() {
+    super.initState();
+    if (widget.Setup) GetBusiness();
+  }
+
+  Future<void> GetBusiness() async {
+    setState(() => _bool_Loading = true);
+    try {
+      final str_Name = await BusinessProfile.GetName();
+      if (mounted) _obj_Business.text = str_Name;
+    } catch (_) {
+      if (mounted) setState(() => _str_Error = 'pin.storage_error');
+    } finally {
+      if (mounted) setState(() => _bool_Loading = false);
+    }
+  }
+
   @override
   void dispose() {
     _obj_PIN.dispose();
     _obj_Confirmation.dispose();
+    _obj_Business.dispose();
     super.dispose();
   }
 
   Future<void> SetSubmit() async {
-    if (_bool_Busy) return;
+    if (_bool_Busy || _bool_Loading) return;
     final int int_Epoch = AdminSession.Instance.Epoch;
     setState(() {
       _bool_Busy = true;
@@ -110,7 +133,10 @@ class _AdminPINPageState extends State<AdminPINPage> {
       } else if (widget.Setup) {
         if (_obj_PIN.text != _obj_Confirmation.text) {
           setState(() => _str_Error = 'pin.mismatch');
+        } else if (_obj_Business.text.trim().isEmpty) {
+          setState(() => _str_Error = 'business.required');
         } else {
+          await BusinessProfile.SetName(_obj_Business.text);
           await AdminPIN.SetPIN(_obj_PIN.text);
           if (mounted) Navigator.pop(context, true);
         }
@@ -145,7 +171,14 @@ class _AdminPINPageState extends State<AdminPINPage> {
         keyboardType: TextInputType.number,
         maxLength: 6,
         inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-        decoration: InputDecoration(labelText: AppLanguage.GetText(Str_Label)),
+        decoration: InputDecoration(
+          labelText: AppLanguage.GetText(Str_Label),
+          suffixIcon: AppHelpIcon(
+            Message: Str_Label == 'pin.confirm'
+                ? 'help.pin_confirm'
+                : 'help.pin',
+          ),
+        ),
         onSubmitted: (_) => SetSubmit(),
         enabled: !_bool_Busy,
       );
@@ -165,6 +198,17 @@ class _AdminPINPageState extends State<AdminPINPage> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
+                if (widget.Setup)
+                  TextField(
+                    key: const ValueKey('business.name'),
+                    controller: _obj_Business,
+                    maxLength: 80,
+                    enabled: !_bool_Busy && !_bool_Loading,
+                    decoration: InputDecoration(
+                      labelText: AppLanguage.GetText('business.name'),
+                      suffixIcon: const AppHelpIcon(Message: 'help.business'),
+                    ),
+                  ),
                 const AppText('pin.format'),
                 const SizedBox(height: 24),
                 GetField(_obj_PIN, widget.Setup ? 'pin.new' : 'pin.current'),
@@ -183,7 +227,7 @@ class _AdminPINPageState extends State<AdminPINPage> {
                     child: const AppText('pin.exit_admin'),
                   ),
                 FilledButton(
-                  onPressed: _bool_Busy ? null : SetSubmit,
+                  onPressed: _bool_Busy || _bool_Loading ? null : SetSubmit,
                   child: AppText(_bool_Busy ? 'pin.wait' : 'pin.submit'),
                 ),
               ],

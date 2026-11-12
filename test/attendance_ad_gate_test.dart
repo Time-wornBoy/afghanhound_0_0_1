@@ -61,7 +61,7 @@ void main() {
       );
       expect(int_Verifications, 0);
       expect(find.text('protected history'), findsNothing);
-      await obj_Tester.tap(find.byType(TextButton));
+      await obj_Tester.pump(const Duration(seconds: 15));
       await obj_Tester.pump();
       expect(int_Verifications, 1);
       expect(find.text('protected history'), findsNothing);
@@ -146,12 +146,13 @@ void main() {
     expect(obj_Tester.takeException(), isNull);
   });
 
-  testWidgets('Skip opens history and prevents a late ad request', (
+  testWidgets('Loading offers no skip and only falls back after timeout', (
     obj_Tester,
   ) async {
     await SetGate(obj_Tester);
-    await obj_Tester.tap(find.byType(TextButton));
-    await obj_Tester.pump();
+    expect(find.byType(TextButton), findsNothing);
+    expect(find.text('history'), findsNothing);
+    await obj_Tester.pump(const Duration(seconds: 15));
     expect(find.text('history'), findsOneWidget);
     obj_Consent.Callback!();
     await obj_Tester.pumpAndSettle();

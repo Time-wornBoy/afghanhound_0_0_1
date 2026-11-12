@@ -70,7 +70,7 @@ void main() {
       expect(find.byType(CheckboxListTile), findsNothing);
       expect(find.byType(FilledButton), findsNothing);
       expect(find.text('현재 문서에 동의하셨습니다.'), findsOneWidget);
-    final obj_History = find.text('개인정보처리방침 · 2026-11-11.2');
+      final obj_History = find.text('개인정보처리방침 · 2026-11-12.1');
       await obj_Tester.ensureVisible(obj_History);
       await obj_Tester.tap(obj_History);
       await obj_Tester.pumpAndSettle();

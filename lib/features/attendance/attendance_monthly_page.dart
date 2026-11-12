@@ -2,6 +2,8 @@
 import 'package:flutter/material.dart';
 
 import '../../common/app_language.dart';
+import '../../common/app_help_icon.dart';
+import '../../common/app_tour.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:file_picker/file_picker.dart';
@@ -12,8 +14,13 @@ import 'attendance_summary.dart';
 import 'attendance_excel.dart';
 
 class AttendanceMonthlyPage extends StatefulWidget {
-  const AttendanceMonthlyPage({super.key, required this.Store});
+  const AttendanceMonthlyPage({
+    super.key,
+    required this.Store,
+    this.Navigation,
+  });
   final AttendanceStore Store;
+  final Widget? Navigation;
   @override
   State<AttendanceMonthlyPage> createState() => _AttendanceMonthlyPageState();
 }
@@ -28,10 +35,23 @@ class _AttendanceMonthlyPageState extends State<AttendanceMonthlyPage> {
   String? _str_Error;
   final TextEditingController _obj_NameController = TextEditingController();
   String _str_Name = '';
+  final GlobalKey _obj_MonthKey = GlobalKey();
+  final GlobalKey _obj_ExportKey = GlobalKey();
+  final GlobalKey _obj_NameKey = GlobalKey();
+  Future<void> ShowGuide() => AppTour.Show(context, [
+    AppTourStep(_obj_MonthKey, 'message.month', 'tour.monthly_month'),
+    AppTourStep(_obj_NameKey, 'message.search_by_name', 'tour.monthly_name'),
+    AppTourStep(_obj_ExportKey, 'message.export_excel', 'tour.monthly_export'),
+  ]);
 
-  List<AttendanceSummary> GetSummaries() => AttendanceSummary.GetSummary(
-    _list_Sessions, _dic_People, _dt_Month,
-  ).where((obj_Summary) => obj_Summary.Name.toLowerCase().contains(_str_Name.trim().toLowerCase())).toList();
+  List<AttendanceSummary> GetSummaries() =>
+      AttendanceSummary.GetSummary(_list_Sessions, _dic_People, _dt_Month)
+          .where(
+            (obj_Summary) => obj_Summary.Name.toLowerCase().contains(
+              _str_Name.trim().toLowerCase(),
+            ),
+          )
+          .toList();
 
   @override
   void dispose() {
@@ -208,8 +228,10 @@ class _AttendanceMonthlyPageState extends State<AttendanceMonthlyPage> {
     final list_Summaries = GetSummaries();
     return Scaffold(
       appBar: AppBar(
-        title: const AppText('message.previous_months'),
+        leading: widget.Navigation,
+        title: const AppText('settings.monthly'),
         actions: [
+          const AppHelpIcon(Message: 'help.monthly'),
           IconButton(
             tooltip: AppLanguage.GetText('message.refresh'),
             onPressed: _bool_Loading || _bool_Exporting ? null : GetRecords,
@@ -220,38 +242,55 @@ class _AttendanceMonthlyPageState extends State<AttendanceMonthlyPage> {
       body: SafeArea(
         child: ListView(
           children: [
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: ShowGuide,
+                icon: const Icon(Icons.help_outline),
+                label: const AppText('tour.open'),
+              ),
+            ),
             Padding(
               padding: const EdgeInsets.all(12),
               child: Wrap(
                 spacing: 12,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  const AppText('message.month'),
-                  DropdownButton<DateTime>(
-                    value: _dt_Month,
-                    items: _list_Months
-                        .map(
-                          (dt_Month) => DropdownMenuItem(
-                            value: dt_Month,
-                            child: AppText(
-                              'date.year_month',
-                              Parameters: {
-                                'year': dt_Month.year,
-                                'month': dt_Month.month,
-                              },
+                  SizedBox(
+                    width: 240,
+                    child: DropdownButtonFormField<DateTime>(
+                      key: _obj_MonthKey,
+                      initialValue: _dt_Month,
+                      isExpanded: true,
+                      decoration: InputDecoration(
+                        labelText: AppLanguage.GetText('message.month'),
+                        floatingLabelBehavior: FloatingLabelBehavior.always,
+                      ),
+                      items: _list_Months
+                          .map(
+                            (dt_Month) => DropdownMenuItem(
+                              value: dt_Month,
+                              child: AppText(
+                                'date.year_month',
+                                Parameters: {
+                                  'year': dt_Month.year,
+                                  'month': dt_Month.month,
+                                },
+                              ),
                             ),
-                          ),
-                        )
-                        .toList(),
-                    onChanged: _bool_Exporting
-                        ? null
-                        : (dt_Month) {
-                            if (dt_Month != null) {
-                              setState(() => _dt_Month = dt_Month);
-                            }
-                          },
+                          )
+                          .toList(),
+                      onChanged: _bool_Exporting
+                          ? null
+                          : (dt_Month) {
+                              if (dt_Month != null) {
+                                setState(() => _dt_Month = dt_Month);
+                              }
+                            },
+                    ),
                   ),
                   PopupMenuButton<bool>(
+                    key: _obj_ExportKey,
                     tooltip: AppLanguage.GetText('message.export_excel'),
                     enabled:
                         !_bool_Loading &&
@@ -282,20 +321,27 @@ class _AttendanceMonthlyPageState extends State<AttendanceMonthlyPage> {
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
               child: TextField(
+                key: _obj_NameKey,
                 controller: _obj_NameController,
                 enabled: !_bool_Exporting,
                 decoration: InputDecoration(
                   labelText: AppLanguage.GetText('message.search_by_name'),
                   prefixIcon: const Icon(Icons.search),
-                  suffixIcon: _str_Name.isEmpty ? null : IconButton(
-                    tooltip: AppLanguage.GetText('monthly.clear_search'),
-                    onPressed: _bool_Exporting ? null : () {
-                      _obj_NameController.clear();
-                      setState(() => _str_Name = '');
-                    },
-                    icon: const Icon(Icons.clear),
+                  suffixIcon: _str_Name.isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip: AppLanguage.GetText('monthly.clear_search'),
+                          onPressed: _bool_Exporting
+                              ? null
+                              : () {
+                                  _obj_NameController.clear();
+                                  setState(() => _str_Name = '');
+                                },
+                          icon: const Icon(Icons.clear),
+                        ),
+                  helperText: AppLanguage.GetText(
+                    'monthly.export_filter_notice',
                   ),
-                  helperText: AppLanguage.GetText('monthly.export_filter_notice'),
                   helperMaxLines: 3,
                 ),
                 onChanged: (str_Name) => setState(() => _str_Name = str_Name),
@@ -318,7 +364,11 @@ class _AttendanceMonthlyPageState extends State<AttendanceMonthlyPage> {
             if (list_Summaries.isEmpty && !_bool_Loading && _str_Error == null)
               Padding(
                 padding: const EdgeInsets.all(24),
-                child: AppText(_str_Name.trim().isEmpty ? 'message.no_monthly_work_records' : 'message.no_matching_records'),
+                child: AppText(
+                  _str_Name.trim().isEmpty
+                      ? 'message.no_monthly_work_records'
+                      : 'message.no_matching_records',
+                ),
               ),
             for (final obj_Summary in list_Summaries)
               Card(

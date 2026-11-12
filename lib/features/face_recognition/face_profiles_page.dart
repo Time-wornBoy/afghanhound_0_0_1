@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 
 import '../../common/app_language.dart';
+import '../../common/app_help_icon.dart';
 
 import 'face_profile.dart';
 import 'face_recognition_service.dart';
@@ -57,6 +58,7 @@ class _FaceProfilesPageState extends State<FaceProfilesPage> {
           Parameters: {'name': Obj_Profile.Name},
         ),
         actions: [
+          const AppHelpIcon(Message: 'help.employees'),
           TextButton(
             onPressed: () => Navigator.pop(obj_Context, false),
             child: const AppText('message.cancel'),

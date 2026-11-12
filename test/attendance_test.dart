@@ -190,7 +190,7 @@ void main() {
     expect(find.textContaining('같은 이름'), findsOneWidget);
     // Only the saved session is visible; unselected filter options are offstage.
     expect(find.text('근무중'), findsOneWidget);
-    expect(find.text('2026-10-29\n09:00:00'), findsOneWidget);
+    expect(find.text('09:00:00'), findsOneWidget);
     expect(Obj_Tester.takeException(), isNull);
   });
   test(
@@ -594,7 +594,7 @@ void main() {
         ),
       );
       await Obj_Tester.pumpAndSettle();
-      expect(find.text('2026-10-30\n09:10:00'), findsOneWidget);
+      expect(find.text('09:10:00'), findsOneWidget);
       expect(find.text('수정됨 (기존시간 2026-10-30 09:00:00)'), findsOneWidget);
       expect(find.textContaining('수정됨'), findsOneWidget);
       await Obj_Tester.ensureVisible(

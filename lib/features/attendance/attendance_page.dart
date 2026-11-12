@@ -1,12 +1,16 @@
 // ignore_for_file: non_constant_identifier_names
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../common/app_language.dart';
+import '../../common/app_help_icon.dart';
+import '../../common/app_tour.dart';
+import '../../common/app_time_button.dart';
 import '../../common/admin_pin.dart';
 
 import 'attendance_store.dart';
 import 'attendance_summary.dart';
-import 'attendance_monthly_page.dart';
 import 'attendance_manual_dialog.dart';
 
 class AttendancePage extends StatefulWidget {
@@ -14,8 +18,10 @@ class AttendancePage extends StatefulWidget {
     super.key,
     required this.Store,
     this.GetNow = DateTime.now,
+    this.Navigation,
   });
   final AttendanceStore Store;
+  final Widget? Navigation;
   final DateTime Function() GetNow;
   @override
   State<AttendancePage> createState() => _AttendancePageState();
@@ -29,6 +35,58 @@ class _AttendancePageState extends State<AttendancePage> {
   String _str_Name = '';
   String _str_Status = '전체';
   late DateTimeRange _obj_Period;
+  Timer? _obj_MidnightTimer;
+  final GlobalKey _obj_ManualKey = GlobalKey();
+  final GlobalKey _obj_NameKey = GlobalKey();
+  final GlobalKey _obj_StatusKey = GlobalKey();
+  final GlobalKey _obj_PeriodKey = GlobalKey();
+  final GlobalKey _obj_EditKey = GlobalKey();
+  final GlobalKey _obj_RecordKey = GlobalKey();
+  Future<void> ShowGuide() => AppTour.Show(context, [
+    AppTourStep(_obj_ManualKey, 'manual.title', 'tour.history_manual'),
+    AppTourStep(_obj_NameKey, 'message.search_by_name', 'tour.history_name'),
+    AppTourStep(
+      _obj_StatusKey,
+      'attendance.status_filter',
+      'tour.history_status',
+    ),
+    AppTourStep(_obj_PeriodKey, 'attendance.period', 'tour.history_period'),
+    if (GetRows().isNotEmpty)
+      AppTourStep(_obj_RecordKey, 'tour.records', 'tour.history_records'),
+    if (GetRows().isNotEmpty)
+      AppTourStep(_obj_EditKey, 'attendance.edit', 'tour.history_edit'),
+  ]);
+
+  bool ValidateMissingCheckout(AttendanceSession? Obj_Session) {
+    if (Obj_Session?.CheckIn == null || Obj_Session?.CheckOut != null) {
+      return false;
+    }
+    final dt_Now = AttendanceSummary.GetKST(widget.GetNow());
+    final dt_CheckIn = AttendanceSummary.GetKST(
+      Obj_Session!.CheckIn!.CapturedAtUTC,
+    );
+    return DateTime.utc(
+      dt_CheckIn.year,
+      dt_CheckIn.month,
+      dt_CheckIn.day,
+    ).isBefore(DateTime.utc(dt_Now.year, dt_Now.month, dt_Now.day));
+  }
+
+  void SetMidnightRefresh() {
+    final dt_Now = AttendanceSummary.GetKST(widget.GetNow());
+    final dt_Next = DateTime.utc(dt_Now.year, dt_Now.month, dt_Now.day + 1);
+    _obj_MidnightTimer = Timer(dt_Next.difference(dt_Now), () {
+      if (!mounted) return;
+      setState(() {});
+      SetMidnightRefresh();
+    });
+  }
+
+  @override
+  void dispose() {
+    _obj_MidnightTimer?.cancel();
+    super.dispose();
+  }
 
   List<AttendanceHistoryRow> GetRows() {
     final list_Sessions = AttendanceFilter.GetSessions(
@@ -55,8 +113,7 @@ class _AttendancePageState extends State<AttendancePage> {
               (_str_Status == '전체' ||
                   obj_Row.Status == _str_Status ||
                   (_str_Status == 'manual.missing_filter' &&
-                      obj_Row.Session?.CheckIn != null &&
-                      obj_Row.Session?.CheckOut == null)),
+                      ValidateMissingCheckout(obj_Row.Session))),
         )
         .toList();
   }
@@ -92,6 +149,7 @@ class _AttendancePageState extends State<AttendancePage> {
       end: DateTime(dt_Now.year, dt_Now.month, dt_Now.day),
     );
     GetRecords();
+    SetMidnightRefresh();
   }
 
   Future<void> GetRecords() async {
@@ -150,9 +208,16 @@ class _AttendancePageState extends State<AttendancePage> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          AppText(
-            Obj_Record.DisplayTime.replaceFirst(' ', '\n'),
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+          Text(
+            Obj_Record.DisplayTime.split(' ').first,
+            style: TextStyle(
+              fontSize: 14,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
+          Text(
+            Obj_Record.DisplayTime.split(' ').last,
+            style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
           ),
           if (Obj_Record.IsEdited) ...[
             const SizedBox(height: 4),
@@ -186,6 +251,7 @@ class _AttendancePageState extends State<AttendancePage> {
   Widget GetHistoryCard(AttendanceHistoryRow Obj_Row, int Int_Index) {
     final obj_Session = Obj_Row.Session;
     return Card(
+      key: Int_Index == 0 ? _obj_RecordKey : null,
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       child: Padding(
         padding: const EdgeInsets.all(12),
@@ -194,45 +260,49 @@ class _AttendancePageState extends State<AttendancePage> {
           children: [
             Row(
               children: [
+                const Icon(Icons.person_outline, size: 26),
+                const SizedBox(width: 8),
                 Expanded(
-                  child: AppText(
-                    '${Int_Index + 1}. ${Obj_Row.Name}',
+                  child: Text(
+                    Obj_Row.Name,
                     style: const TextStyle(
-                      fontSize: 18,
+                      fontSize: 24,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
                 ),
-                IconButton(
-                  tooltip: AppLanguage.GetText(
-                    'message.edit_attendance_times_for',
-                    {'name': Obj_Row.Name},
-                  ),
+                FilledButton.tonal(
+                  key: Int_Index == 0 ? _obj_EditKey : null,
                   onPressed: _bool_Loading || obj_Session == null
                       ? null
                       : () => ShowEdit(obj_Session),
-                  icon: const Icon(Icons.edit_outlined),
+                  child: const AppText('attendance.edit'),
                 ),
               ],
             ),
-            AppText(
-              Obj_Row.Status,
-              style: TextStyle(
-                fontWeight: FontWeight.bold,
-                color: obj_Session?.CheckOut == null
-                    ? Colors.teal.shade700
-                    : Colors.indigo.shade700,
+            Align(
+              alignment: Alignment.centerRight,
+              child: AppText(
+                Obj_Row.Status,
+                style: TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.bold,
+                  color: obj_Session?.CheckOut == null
+                      ? Colors.teal.shade700
+                      : Colors.indigo.shade700,
+                ),
               ),
             ),
             if (obj_Session?.CheckIn != null &&
                 obj_Session?.CheckOut == null) ...[
-              AppText(
-                'manual.missing_notice',
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.error,
-                  fontWeight: FontWeight.w600,
+              if (ValidateMissingCheckout(obj_Session))
+                AppText(
+                  'manual.missing_notice',
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.error,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
-              ),
               if (_dic_People.containsKey(obj_Session!.First.UserID))
                 Align(
                   alignment: Alignment.centerLeft,
@@ -288,17 +358,10 @@ class _AttendancePageState extends State<AttendancePage> {
     final list_Rows = GetRows();
     return Scaffold(
       appBar: AppBar(
+        leading: widget.Navigation,
         title: const AppText('message.attendance_history'),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => AttendanceMonthlyPage(Store: widget.Store),
-              ),
-            ),
-            child: const AppText('message.monthly_history'),
-          ),
+          const AppHelpIcon(Message: 'help.history'),
           IconButton(
             tooltip: AppLanguage.GetText('message.refresh'),
             onPressed: _bool_Loading ? null : GetRecords,
@@ -314,8 +377,17 @@ class _AttendancePageState extends State<AttendancePage> {
               child: Column(
                 children: [
                   Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      onPressed: ShowGuide,
+                      icon: const Icon(Icons.help_outline),
+                      label: const AppText('tour.open'),
+                    ),
+                  ),
+                  Align(
                     alignment: Alignment.centerRight,
                     child: FilledButton.icon(
+                      key: _obj_ManualKey,
                       onPressed: _bool_Loading || _dic_People.isEmpty
                           ? null
                           : () => ShowManual(),
@@ -329,17 +401,39 @@ class _AttendancePageState extends State<AttendancePage> {
                       final bool bool_Wide =
                           obj_Constraints.maxWidth >=
                           720 * MediaQuery.textScalerOf(obj_Context).scale(1);
+                      final double dbl_FieldHeight =
+                          64 *
+                          (MediaQuery.textScalerOf(obj_Context).scale(16) / 16)
+                              .clamp(1.0, 3.0);
+                      InputDecoration GetFilterDecoration(String Str_Label) =>
+                          InputDecoration(
+                            labelText: AppLanguage.GetText(Str_Label),
+                            floatingLabelBehavior: FloatingLabelBehavior.always,
+                            constraints: BoxConstraints.tightFor(
+                              height: dbl_FieldHeight,
+                            ),
+                            isDense: true,
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 16,
+                            ),
+                          );
                       final obj_Fields = Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Expanded(
                             child: TextField(
-                              decoration: InputDecoration(
-                                labelText: AppLanguage.GetText(
-                                  'message.search_by_name',
-                                ),
-                                prefixIcon: const Icon(Icons.search),
-                              ),
+                              key: _obj_NameKey,
+                              style: const TextStyle(fontSize: 16),
+                              textAlignVertical: TextAlignVertical.center,
+                              decoration:
+                                  GetFilterDecoration('message.search_by_name')
+                                      .copyWith(
+                                        hintText: AppLanguage.GetText(
+                                          'input.name_hint',
+                                        ),
+                                        prefixIcon: const Icon(Icons.search),
+                                      ),
                               onChanged: (str_Name) =>
                                   setState(() => _str_Name = str_Name),
                             ),
@@ -347,12 +441,17 @@ class _AttendancePageState extends State<AttendancePage> {
                           const SizedBox(width: 12),
                           Expanded(
                             child: DropdownButtonFormField<String>(
+                              key: _obj_StatusKey,
                               initialValue: _str_Status,
                               isExpanded: true,
-                              decoration: InputDecoration(
-                                labelText: AppLanguage.GetText(
-                                  'attendance.status_filter',
-                                ),
+                              style: TextStyle(
+                                fontSize: 16,
+                                color: Theme.of(obj_Context)
+                                    .colorScheme
+                                    .onSurface,
+                              ),
+                              decoration: GetFilterDecoration(
+                                'attendance.status_filter',
                               ),
                               items:
                                   [
@@ -378,11 +477,18 @@ class _AttendancePageState extends State<AttendancePage> {
                           ),
                         ],
                       );
-                      final obj_Period = OutlinedButton.icon(
-                        onPressed: ShowPeriod,
-                        icon: const Icon(Icons.date_range),
-                        label: AppText(
-                          '${GetDate(_obj_Period.start)} ~ ${GetDate(_obj_Period.end)}',
+                      final obj_Period = InkWell(
+                        key: _obj_PeriodKey,
+                        onTap: ShowPeriod,
+                        borderRadius: BorderRadius.circular(12),
+                        child: InputDecorator(
+                          decoration: GetFilterDecoration(
+                            'attendance.period',
+                          ).copyWith(suffixIcon: const Icon(Icons.date_range)),
+                          child: Text(
+                            '${GetDate(_obj_Period.start)} ~ ${GetDate(_obj_Period.end)}',
+                            style: const TextStyle(fontSize: 16),
+                          ),
                         ),
                       );
                       if (bool_Wide) {
@@ -390,7 +496,7 @@ class _AttendancePageState extends State<AttendancePage> {
                           children: [
                             Expanded(child: obj_Fields),
                             const SizedBox(width: 12),
-                            obj_Period,
+                            Expanded(child: obj_Period),
                           ],
                         );
                       }
@@ -537,20 +643,16 @@ class _AttendanceEditDialogState extends State<AttendanceEditDialog> {
           children: [
             const AppText('message.edit_times_in_korea_standard_time'),
             if (_dt_CheckIn != null)
-              TextButton(
-                onPressed: _bool_Saving ? null : () => ShowTime(true),
-                child: AppText(
-                  'message.clock_in_2',
-                  Parameters: {'time': GetTime(_dt_CheckIn!)},
-                ),
+              AppTimeButton(
+                Label: 'message.clock_in_time',
+                Value: GetTime(_dt_CheckIn!),
+                OnPressed: _bool_Saving ? null : () => ShowTime(true),
               ),
             if (_dt_CheckOut != null)
-              TextButton(
-                onPressed: _bool_Saving ? null : () => ShowTime(false),
-                child: AppText(
-                  'message.clock_out_2',
-                  Parameters: {'time': GetTime(_dt_CheckOut!)},
-                ),
+              AppTimeButton(
+                Label: 'message.clock_out_time',
+                Value: GetTime(_dt_CheckOut!),
+                OnPressed: _bool_Saving ? null : () => ShowTime(false),
               ),
             if (_dt_CheckOut == null)
               const AppText('message.working_no_clock_out_record'),

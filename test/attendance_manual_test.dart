@@ -305,7 +305,7 @@ void main() {
       await Obj_Tester.pumpAndSettle();
       await Obj_Tester.tap(find.text('퇴근 기록 없음').last);
       await Obj_Tester.pumpAndSettle();
-      expect(find.textContaining('1. 직원'), findsOneWidget);
+      expect(find.textContaining('직원'), findsOneWidget);
       await Obj_Tester.tap(find.text('관리자 수동 입력'));
       await Obj_Tester.pumpAndSettle();
       expect(find.byType(AdminPINPage), findsOneWidget);

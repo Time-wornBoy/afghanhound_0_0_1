@@ -1,6 +1,9 @@
 // ignore_for_file: non_constant_identifier_names
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:afghanhound_0_0_1/common/app_language.dart';
+import 'package:afghanhound_0_0_1/common/app_theme.dart';
 import 'package:afghanhound_0_0_1/features/attendance/attendance_store.dart';
 import 'package:afghanhound_0_0_1/features/attendance/attendance_summary.dart';
 import 'package:afghanhound_0_0_1/features/attendance/attendance_page.dart';
@@ -46,6 +49,10 @@ class FilterAttendanceStore extends AttendanceStore {
 }
 
 void main() {
+  setUp(() async {
+    FlutterSecureStorage.setMockInitialValues({});
+    await AppLanguage.Initialize();
+  });
   test('KST midnight splits night hours and counts both calendar dates', () {
     final obj_Result = AttendanceSummary.GetSummary(
       [
@@ -144,8 +151,8 @@ void main() {
       await obj_Tester.pumpAndSettle();
       await obj_Tester.tap(find.text('출근 전').last);
       await obj_Tester.pumpAndSettle();
-      expect(find.text('1. C'), findsOneWidget);
-      expect(find.textContaining('. A'), findsNothing);
+      expect(find.text('C'), findsOneWidget);
+      expect(find.textContaining('A'), findsNothing);
       await obj_Tester.enterText(find.byType(TextField), 'A');
       await obj_Tester.pumpAndSettle();
       expect(find.text('검색 조건에 맞는 내역이 없습니다.'), findsOneWidget);
@@ -153,7 +160,10 @@ void main() {
       await obj_Tester.pumpAndSettle();
       await obj_Tester.tap(find.text('퇴근').last);
       await obj_Tester.pumpAndSettle();
-      expect(find.text('1. A'), findsOneWidget);
+      expect(
+        find.descendant(of: find.byType(Card), matching: find.text('A')),
+        findsOneWidget,
+      );
       expect(obj_Tester.takeException(), isNull);
     },
   );
@@ -173,7 +183,7 @@ void main() {
           AttendancePage(Store: FilterAttendanceStore()),
           AttendanceMonthlyPage(Store: FilterAttendanceStore()),
         ]) {
-          await obj_Tester.pumpWidget(MaterialApp(home: obj_Page));
+          await obj_Tester.pumpWidget(MaterialApp(theme: AppTheme.GetTheme(), home: obj_Page));
           await obj_Tester.pumpAndSettle();
           expect(obj_Tester.takeException(), isNull);
           if (obj_Page is AttendancePage) {
@@ -182,14 +192,22 @@ void main() {
               find.byType(DropdownButtonFormField<String>),
             );
             final obj_Period = obj_Tester.getRect(
-              find.widgetWithIcon(OutlinedButton, Icons.date_range),
+              find.ancestor(
+                of: find.byIcon(Icons.date_range),
+                matching: find.byType(InputDecorator),
+              ),
             );
             final obj_Manual = obj_Tester.getRect(
-              find.byWidgetPredicate(
-                (obj_Widget) => obj_Widget is FilledButton,
+              find.ancestor(
+                of: find.text('관리자 수동 입력'),
+                matching: find.byWidgetPredicate(
+                  (obj_Widget) => obj_Widget is FilledButton,
+                ),
               ),
             );
             expect(obj_Name.top, obj_Status.top);
+            expect(obj_Name.height, closeTo(obj_Status.height, .01));
+            expect(obj_Name.height, closeTo(obj_Period.height, .01));
             expect(obj_Manual.bottom, lessThan(obj_Name.top));
             expect(obj_Manual.right, closeTo(obj_Size.width - 12, 1));
             if (obj_Size.width >= 744) {

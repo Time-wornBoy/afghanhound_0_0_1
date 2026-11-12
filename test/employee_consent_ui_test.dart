@@ -3,13 +3,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:afghanhound_0_0_1/common/app_language.dart';
-import 'package:afghanhound_0_0_1/common/app_guide_page.dart';
+import 'package:afghanhound_0_0_1/common/app_help_icon.dart';
 import 'package:afghanhound_0_0_1/features/face_recognition/employee_consent.dart';
 import 'package:afghanhound_0_0_1/features/face_recognition/employee_consent_page.dart';
 
 class TestEmployeeConsentStore extends EmployeeConsentStore {
   bool Fail = false;
   int Count = 0;
+  String Controller = '';
+  String Name = '';
   @override
   Future<void> SetAccepted(
     String Str_UserID,
@@ -18,12 +20,14 @@ class TestEmployeeConsentStore extends EmployeeConsentStore {
   ) async {
     if (Fail) throw StateError('test');
     Count++;
+    Controller = Str_Controller;
+    Name = Str_Name;
   }
 }
 
 void main() {
   setUp(() async {
-    FlutterSecureStorage.setMockInitialValues({});
+    FlutterSecureStorage.setMockInitialValues({'business.name': '테스트 매장'});
     await AppLanguage.Initialize();
   });
   testWidgets(
@@ -68,18 +72,6 @@ void main() {
         obj_Tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
         isNull,
       );
-      await obj_Tester.scrollUntilVisible(
-        find.byType(TextField),
-        -500,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await obj_Tester.enterText(find.byType(TextField), '매장');
-      obj_Tester.testTextInput.hide();
-      await obj_Tester.scrollUntilVisible(
-        find.byType(CheckboxListTile),
-        500,
-        scrollable: find.byType(Scrollable).first,
-      );
       await obj_Tester.tap(find.byType(CheckboxListTile));
       await obj_Tester.pump();
       obj_Store.Fail = true;
@@ -94,11 +86,13 @@ void main() {
       await obj_Tester.pumpAndSettle();
       expect(bool_Result, isTrue);
       expect(obj_Store.Count, 1);
+      expect(obj_Store.Controller, '테스트 매장');
+      expect(obj_Store.Name, '직원');
     },
   );
   for (final str_Language in ['ko', 'en']) {
     testWidgets(
-      'Guide fits small landscape and persists completion: $str_Language',
+      'Consent and contextual help fit small landscape: $str_Language',
       (obj_Tester) async {
         AppLanguage.LocaleValue.value = Locale(str_Language);
         obj_Tester.view.physicalSize = const Size(640, 320);
@@ -110,17 +104,46 @@ void main() {
           obj_Tester.platformDispatcher.clearTextScaleFactorTestValue();
         });
         await obj_Tester.pumpWidget(
-          const MaterialApp(home: AppGuidePage(Initial: true)),
+          const MaterialApp(
+            home: EmployeeConsentPage(UserID: 'A', Name: ''),
+          ),
         );
-        await obj_Tester.scrollUntilVisible(find.byType(FilledButton), 400);
+        await obj_Tester.scrollUntilVisible(
+          find.byType(FilledButton),
+          400,
+          scrollable: find.byType(Scrollable).first,
+        );
         await obj_Tester.pumpAndSettle();
         await obj_Tester.ensureVisible(find.byType(FilledButton));
         await obj_Tester.pumpAndSettle();
         expect(obj_Tester.takeException(), isNull);
-        expect(await AppGuideStore.GetCompleted(), isFalse);
-        await obj_Tester.tap(find.byType(FilledButton));
+        expect(
+          obj_Tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+          isNull,
+        );
+        await obj_Tester.scrollUntilVisible(
+          find.byWidgetPredicate(
+            (obj_Widget) =>
+                obj_Widget is AppHelpIcon &&
+                obj_Widget.Message == 'help.business',
+          ),
+          -400,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await obj_Tester.tap(
+          find.descendant(
+            of: find.byWidgetPredicate(
+              (obj_Widget) =>
+                  obj_Widget is AppHelpIcon &&
+                  obj_Widget.Message == 'help.business',
+            ),
+            matching: find.byType(IconButton),
+          ),
+        );
         await obj_Tester.pumpAndSettle();
-        expect(await AppGuideStore.GetCompleted(), isTrue);
+        expect(find.text(AppLanguage.GetText('help.business')), findsOneWidget);
+        expect(obj_Tester.takeException(), isNull);
+        await obj_Tester.pump(const Duration(seconds: 11));
       },
     );
   }

@@ -119,7 +119,7 @@ void main() {
         ),
       );
       await obj_Tester.pumpAndSettle();
-      await obj_Tester.tap(find.byIcon(Icons.language));
+      await obj_Tester.tap(find.byType(DropdownButtonFormField<String>));
       await obj_Tester.pumpAndSettle();
       await obj_Tester.tap(find.text('English'));
       await obj_Tester.pumpAndSettle();
@@ -130,7 +130,7 @@ void main() {
             .cancelButtonLabel,
         'Cancel',
       );
-      await obj_Tester.tap(find.byIcon(Icons.language));
+      await obj_Tester.tap(find.byType(DropdownButtonFormField<String>));
       await obj_Tester.pumpAndSettle();
       await obj_Tester.tap(find.text('한국어'));
       await obj_Tester.pumpAndSettle();

@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 
 import '../../common/app_language.dart';
+import '../../common/app_time_button.dart';
 import 'attendance_store.dart';
 
 class AttendanceManualDialog extends StatefulWidget {
@@ -167,24 +168,16 @@ class _AttendanceManualDialogState extends State<AttendanceManualDialog> {
                   Parameters: {'time': widget.Session!.CheckIn!.DisplayTime},
                 ),
               if (_str_Mode != 'checkOut')
-                TextButton(
-                  onPressed: _bool_Saving ? null : () => ShowTime(true),
-                  child: AppText(
-                    'message.clock_in_2',
-                    Parameters: {
-                      'time': AttendanceRecord.GetDisplayTime(_dt_CheckIn),
-                    },
-                  ),
+                AppTimeButton(
+                  Label: 'message.clock_in_time',
+                  Value: AttendanceRecord.GetDisplayTime(_dt_CheckIn),
+                  OnPressed: _bool_Saving ? null : () => ShowTime(true),
                 ),
               if (_str_Mode != 'checkIn')
-                TextButton(
-                  onPressed: _bool_Saving ? null : () => ShowTime(false),
-                  child: AppText(
-                    'message.clock_out_2',
-                    Parameters: {
-                      'time': AttendanceRecord.GetDisplayTime(_dt_CheckOut),
-                    },
-                  ),
+                AppTimeButton(
+                  Label: 'message.clock_out_time',
+                  Value: AttendanceRecord.GetDisplayTime(_dt_CheckOut),
+                  OnPressed: _bool_Saving ? null : () => ShowTime(false),
                 ),
               TextField(
                 controller: _obj_Reason,

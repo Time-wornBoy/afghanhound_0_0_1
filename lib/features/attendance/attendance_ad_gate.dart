@@ -21,6 +21,26 @@ class AttendanceAdGate extends StatefulWidget {
   final bool Function() ValidatePlatform;
   final Future<bool> Function(BuildContext)? ValidateAccess;
 
+  static Future<bool> ShowNotice(BuildContext Obj_Context) async =>
+      await showDialog<bool>(
+        context: Obj_Context,
+        barrierDismissible: false,
+        builder: (obj_Context) => PopScope(
+          canPop: false,
+          child: AlertDialog(
+            title: const AppText('ads.notice_title'),
+            content: const AppText('ads.notice_body'),
+            actions: [
+              FilledButton(
+                onPressed: () => Navigator.pop(obj_Context, true),
+                child: const AppText('ads.watch'),
+              ),
+            ],
+          ),
+        ),
+      ) ??
+      false;
+
   static bool ValidateAndroid() => !kIsWeb && Platform.isAndroid;
 
   static String GetAdUnitID({bool Bool_Release = kReleaseMode}) => Bool_Release
@@ -169,7 +189,7 @@ class _AttendanceAdGateState extends State<AttendanceAdGate> {
         adUnitId: AttendanceAdGate.GetAdUnitID(),
         request: const AdRequest(),
         adLoadCallback: InterstitialAdLoadCallback(
-          onAdLoaded: (obj_Ad) {
+          onAdLoaded: (obj_Ad) async {
             SetLog('Interstitial loaded; entry active: ${ValidateActive()}');
             if (!ValidateActive()) {
               obj_Ad.dispose();
@@ -187,6 +207,11 @@ class _AttendanceAdGateState extends State<AttendanceAdGate> {
                 SetDisposeAd();
               },
             );
+            final bool_Watch = await AttendanceAdGate.ShowNotice(context);
+            if (!bool_Watch || !ValidateActive()) {
+              SetDisposeAd();
+              return;
+            }
             obj_Ad.show().catchError((Object obj_Error) => SetDisposeAd());
           },
           onAdFailedToLoad: (obj_Error) {
@@ -233,11 +258,7 @@ class _AttendanceAdGateState extends State<AttendanceAdGate> {
             children: [
               const CircularProgressIndicator(),
               const SizedBox(height: 24),
-              if (_bool_Opening)
-                TextButton(
-                  onPressed: SetFinish,
-                  child: const AppText('ads.continue_history'),
-                ),
+              if (_bool_Opening) const AppText('ads.loading'),
             ],
           ),
         ),

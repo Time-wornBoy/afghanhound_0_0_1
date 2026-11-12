@@ -149,7 +149,7 @@ void main() {
       ),
     );
     await obj_Tester.pumpAndSettle();
-    final obj_Edit = find.byIcon(Icons.edit_outlined);
+    final obj_Edit = find.text('수정하기');
     expect(obj_Edit, findsOneWidget);
     await obj_Tester.tap(obj_Edit);
     await obj_Tester.pumpAndSettle();
