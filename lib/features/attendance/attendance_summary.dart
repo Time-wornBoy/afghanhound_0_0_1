@@ -1,5 +1,6 @@
 // ignore_for_file: non_constant_identifier_names
 import 'attendance_store.dart';
+import 'night_work_period.dart';
 
 class AttendanceSummary {
   AttendanceSummary(this.UserID, this.Name);
@@ -33,8 +34,9 @@ class AttendanceSummary {
   static List<AttendanceSummary> GetSummary(
     List<AttendanceSession> List_Sessions,
     Map<String, String> Dic_People,
-    DateTime Dt_Month,
-  ) {
+    DateTime Dt_Month, {
+    NightWorkPeriod Period = const NightWorkPeriod(),
+  }) {
     final dt_Start = DateTime.utc(Dt_Month.year, Dt_Month.month);
     final dt_End = DateTime.utc(Dt_Month.year, Dt_Month.month + 1);
     final dic_Summaries = {
@@ -64,10 +66,11 @@ class AttendanceSummary {
             (int_Value) => int_Value + int_Seconds,
             ifAbsent: () => int_Seconds,
           );
-          for (final list_Window in [
-            [dt_Day, dt_Day.add(const Duration(hours: 6))],
-            [dt_Day.add(const Duration(hours: 22)), dt_Next],
-          ]) {
+          for (final obj_Window in Period.GetWindows()) {
+            final list_Window = [
+              dt_Day.add(Duration(minutes: obj_Window.$1)),
+              dt_Day.add(Duration(minutes: obj_Window.$2)),
+            ];
             final dt_Left = dt_From.isAfter(list_Window.first)
                 ? dt_From
                 : list_Window.first;
