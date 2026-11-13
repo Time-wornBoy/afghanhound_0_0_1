@@ -1,13 +1,18 @@
-// ignore_for_file: non_constant_identifier_names
+// ignore_for_file: non_constant_identifier_names, constant_identifier_names
 import 'dart:convert';
+
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 class NightWorkPeriod {
   const NightWorkPeriod({this.StartMinute = 1320, this.EndMinute = 360});
   final int StartMinute;
   final int EndMinute;
-  bool get IsValid => StartMinute >= 0 && StartMinute < 1440 &&
-      EndMinute >= 0 && EndMinute < 1440 && StartMinute != EndMinute;
+  bool get IsValid =>
+      StartMinute >= 0 &&
+      StartMinute < 1440 &&
+      EndMinute >= 0 &&
+      EndMinute < 1440 &&
+      StartMinute != EndMinute;
   static const _obj_Storage = FlutterSecureStorage();
   String GetTime(int Int_Minute) =>
       '${(Int_Minute ~/ 60).toString().padLeft(2, '0')}:${(Int_Minute % 60).toString().padLeft(2, '0')}';
@@ -27,8 +32,10 @@ class NightWorkPeriod {
 
   Future<void> SetSaved() async {
     if (!IsValid) throw ArgumentError('Invalid night period');
-    await _obj_Storage.write(key: 'attendance.night_period',
-      value: jsonEncode({'start': StartMinute, 'end': EndMinute}));
+    await _obj_Storage.write(
+      key: 'attendance.night_period',
+      value: jsonEncode({'start': StartMinute, 'end': EndMinute}),
+    );
   }
 
   List<(int, int)> GetWindows() => StartMinute < EndMinute

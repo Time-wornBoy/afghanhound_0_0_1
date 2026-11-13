@@ -16,6 +16,54 @@ void main() {
     FlutterSecureStorage.setMockInitialValues({});
     await AppLanguage.Initialize();
   });
+  test(
+    'Revised payroll terms require renewed agreement and retain old consent',
+    () async {
+      final obj_Database = await FaceDatabase().GetDatabase();
+      await obj_Database.insert('AppConsents', {
+        'DocumentID': 'terms',
+        'DocumentVersion': '2026-11-11.1',
+        'LanguageCode': 'ko',
+        'DocumentText': 'previous accepted terms',
+        'AcceptedAtUTC': 1,
+        'SubjectRole': 'app_administrator',
+      });
+    final obj_Privacy = ConsentDocument.GetCurrent().singleWhere(
+      (obj_Item) => obj_Item.ID == 'privacy',
+    );
+    await obj_Database.insert('AppConsents', {
+      'DocumentID': obj_Privacy.ID,
+      'DocumentVersion': obj_Privacy.Version,
+      'LanguageCode': 'ko',
+      'DocumentText': obj_Privacy.Body,
+      'AcceptedAtUTC': 1,
+      'SubjectRole': 'app_administrator',
+    });
+      final obj_Store = AppConsentStore();
+      expect(
+        AppConsentStore.ValidateAccepted(await obj_Store.GetRecords()),
+        isFalse,
+      );
+      final obj_Terms = ConsentDocument.GetCurrent().singleWhere(
+        (obj_Item) => obj_Item.ID == 'terms',
+      );
+      expect(obj_Terms.Version, '2026-11-13.1');
+      expect(obj_Terms.Body, contains('급여 산정·지급'));
+      await obj_Store.SetAccepted(ConsentDocument.GetCurrent(), 'ko');
+      final list_Records = await obj_Store.GetRecords();
+      expect(AppConsentStore.ValidateAccepted(list_Records), isTrue);
+      expect(
+        list_Records.where((dic_Record) => dic_Record['DocumentID'] == 'terms'),
+        hasLength(2),
+      );
+      expect(
+        list_Records.singleWhere(
+          (dic_Record) => dic_Record['DocumentVersion'] == '2026-11-11.1',
+        )['DocumentText'],
+        'previous accepted terms',
+      );
+    },
+  );
   test('Version 7 migration preserves existing rows and consent survives reopen without overwrite', () async {
     final str_Path = path.join(
       await databaseFactory.getDatabasesPath(),

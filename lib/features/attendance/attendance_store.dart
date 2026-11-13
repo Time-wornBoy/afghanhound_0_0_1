@@ -51,6 +51,51 @@ class AttendanceRecord {
 class AttendanceStore {
   final FaceDatabase _obj_Database = FaceDatabase();
 
+  Future<void> DeleteSession(AttendanceSession Obj_Session) async {
+    final obj_Database = await _obj_Database.GetDatabase();
+    await obj_Database.transaction((obj_Transaction) async {
+      final list_Records = ConvertRecords(
+        await obj_Transaction.query(
+          'AttendanceEffectiveRecords',
+          where: 'UserKey = ?',
+          whereArgs: [Obj_Session.First.UserID],
+          orderBy: 'EffectiveAtUTC, PairingOrder, RecordKey',
+        ),
+      );
+      bool ValidateRecord(
+        AttendanceRecord? Obj_Current,
+        AttendanceRecord? obj_Expected,
+      ) => Obj_Current == null
+          ? obj_Expected == null
+          : obj_Expected != null &&
+                Obj_Current.RecordID == obj_Expected.RecordID &&
+                Obj_Current.LatestEditID == obj_Expected.LatestEditID &&
+                Obj_Current.CapturedAtUTC == obj_Expected.CapturedAtUTC;
+      if (!ConvertSessions(list_Records).any(
+        (obj_Current) =>
+            ValidateRecord(obj_Current.CheckIn, Obj_Session.CheckIn) &&
+            ValidateRecord(obj_Current.CheckOut, Obj_Session.CheckOut),
+      )) {
+        throw StateError('attendance.delete_error');
+      }
+      for (final obj_Record in [
+        Obj_Session.CheckIn,
+        Obj_Session.CheckOut,
+      ].whereType<AttendanceRecord>()) {
+        await obj_Transaction.delete(
+          'AttendanceEdits',
+          where: 'RecordKey = ?',
+          whereArgs: [obj_Record.RecordID],
+        );
+        await obj_Transaction.delete(
+          'AttendanceRecords',
+          where: 'RecordKey = ?',
+          whereArgs: [obj_Record.RecordID],
+        );
+      }
+    });
+  }
+
   static String GetWorkDate(DateTime Dt_Captured) => Dt_Captured.toUtc()
       .add(const Duration(hours: 9))
       .toIso8601String()

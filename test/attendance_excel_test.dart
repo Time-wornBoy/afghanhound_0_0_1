@@ -37,18 +37,18 @@ void main() {
     final obj_Sheet = obj_Excel['월별 근무내역'];
     CellValue? GetValue(String Str_Cell) =>
         obj_Sheet.cell(CellIndex.indexByString(Str_Cell)).value;
-    expect(GetValue('F6'), IntCellValue(1));
-    expect(GetValue('H8'), IntCellValue(31));
+    expect(GetValue('G6'), IntCellValue(1));
+    expect(GetValue('I8'), IntCellValue(31));
     final int_Index = list_Summaries.indexWhere(
       (obj_Item) => obj_Item.UserID == 'A',
     );
     final int_Row = 10 + int_Index * 7;
     expect(GetValue('A$int_Row'), TextCellValue('김태윤'));
-    expect(GetValue('J$int_Row'), IntCellValue(2));
-    expect(GetValue('K$int_Row'), IntCellValue(0));
-    expect(GetValue('P$int_Row'), IntCellValue(2));
-    expect(GetValue('Q$int_Row'), IntCellValue(9));
-    expect(GetValue('R$int_Row'), IntCellValue(7));
+    expect(GetValue('K$int_Row'), IntCellValue(2));
+    expect(GetValue('L$int_Row'), IntCellValue(0));
+    expect(GetValue('Q$int_Row'), IntCellValue(2));
+    expect(GetValue('R$int_Row'), IntCellValue(9));
+    expect(GetValue('S$int_Row'), IntCellValue(7));
     expect(GetValue('A10'), TextCellValue('=SUM(A1)'));
     expect(
       AttendanceExcel.GetFileName(DateTime.utc(2026, 10)),
@@ -68,7 +68,7 @@ void main() {
       final list_Days = obj_Sheet.rows
           .skip(5)
           .take(3)
-          .expand((list_Row) => list_Row.skip(1).take(14))
+          .expand((list_Row) => list_Row.skip(2).take(14))
           .map((obj_Cell) => obj_Cell?.value)
           .whereType<IntCellValue>()
           .map((obj_Value) => obj_Value.value)

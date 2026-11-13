@@ -83,19 +83,19 @@ void main() {
     final obj_Sheet = obj_Excel.tables.values.single;
     // October 5 is column J; the employee starts on row 10.
     expect(
-      obj_Sheet.cell(CellIndex.indexByString('J10')).value,
-      IntCellValue(2),
-    );
-    expect(
-      obj_Sheet.cell(CellIndex.indexByString('J11')).value,
-      IntCellValue(2),
-    );
-    expect(
       obj_Sheet.cell(CellIndex.indexByString('K10')).value,
-      IntCellValue(0),
+      IntCellValue(2),
     );
     expect(
       obj_Sheet.cell(CellIndex.indexByString('K11')).value,
+      IntCellValue(2),
+    );
+    expect(
+      obj_Sheet.cell(CellIndex.indexByString('L10')).value,
+      IntCellValue(0),
+    );
+    expect(
+      obj_Sheet.cell(CellIndex.indexByString('L11')).value,
       IntCellValue(5),
     );
   });

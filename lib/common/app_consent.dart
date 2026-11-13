@@ -18,7 +18,7 @@ class ConsentDocument {
     ),
     ConsentDocument(
       'terms',
-      '2026-11-11.1',
+      '2026-11-13.1',
       AppLanguage.GetText('legal.terms'),
       AppLanguage.GetText('legal.terms_body'),
     ),

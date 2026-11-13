@@ -12,6 +12,7 @@ import '../../common/app_time_button.dart';
 import '../../common/admin_pin.dart';
 
 import 'attendance_store.dart';
+import 'attendance_delete_dialog.dart';
 import 'attendance_summary.dart';
 import 'attendance_manual_dialog.dart';
 
@@ -202,27 +203,43 @@ class _AttendancePageState extends State<AttendancePage> {
     if (mounted && bool_Saved == true) await GetRecords();
   }
 
-  Widget GetRecordTime(AttendanceRecord? Obj_Record, String str_Empty) {
-    if (Obj_Record == null) {
-      return AppText(
-        str_Empty,
-        style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-      );
-    }
-    return Padding(
-      padding: EdgeInsets.zero,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            Obj_Record.DisplayTime.split(' ').first,
-            style: TextStyle(
-              fontSize: 14,
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-            ),
-          ),
-          Wrap(
+  Future<void> ShowDelete(AttendanceSession Obj_Session) async {
+    if (!await AdminPIN.ShowVerification(context) || !mounted) return;
+    final bool_Deleted = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) =>
+          AttendanceDeleteDialog(Store: widget.Store, Session: Obj_Session),
+    );
+    if (mounted && bool_Deleted == true) await GetRecords();
+  }
+
+  Widget GetRecordTime(
+    AttendanceRecord? Obj_Record,
+    String str_Empty, {
+    AttendanceSession? Session,
+  }) {
+    final obj_Date = Text(
+      Obj_Record?.DisplayTime.split(' ').first ?? str_Empty,
+      style: TextStyle(
+        fontSize: 14,
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+      ),
+    );
+    final Widget obj_Time = Obj_Record == null
+        ? Session != null && _dic_People.containsKey(Session.First.UserID)
+              ? TextButton(
+                  onPressed: _bool_Loading
+                      ? null
+                      : () => ShowManual(Session: Session),
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    minimumSize: const Size(48, 40),
+                  ),
+                  child: const AppText('manual.add_checkout'),
+                )
+              : const SizedBox(height: 40)
+        : Wrap(
             spacing: 8,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
@@ -243,29 +260,45 @@ class _AttendancePageState extends State<AttendancePage> {
                   }),
                   child: const AppText(
                     'attendance.edited',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: Colors.grey,
-                      fontWeight: FontWeight.normal,
-                    ),
+                    style: TextStyle(fontSize: 12, color: Colors.grey),
                   ),
                 ),
             ],
-          ),
-          if (Obj_Record.IsManual) ...[
-            const SizedBox(height: 4),
-            AppText(
-              'attendance.entered_at',
-              Parameters: {
-                'time': AttendanceRecord.GetDisplayTime(
-                  Obj_Record.EnteredAtUTC!,
-                ),
-              },
-              style: const TextStyle(fontSize: 12),
-            ),
+          );
+    return LayoutBuilder(
+      builder: (obj_Context, obj_Constraints) {
+        final bool_Wide =
+            obj_Constraints.maxWidth >=
+            440 * MediaQuery.textScalerOf(context).scale(1);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (bool_Wide)
+              Row(
+                children: [
+                  obj_Date,
+                  const SizedBox(width: 12),
+                  Flexible(child: obj_Time),
+                ],
+              )
+            else ...[
+              obj_Date,
+              const SizedBox(height: 4),
+              obj_Time,
+            ],
+            if (Obj_Record?.IsManual == true)
+              AppText(
+                'attendance.entered_at',
+                Parameters: {
+                  'time': AttendanceRecord.GetDisplayTime(
+                    Obj_Record!.EnteredAtUTC!,
+                  ),
+                },
+                style: const TextStyle(fontSize: 12),
+              ),
           ],
-        ],
-      ),
+        );
+      },
     );
   }
 
@@ -280,24 +313,33 @@ class _AttendancePageState extends State<AttendancePage> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                const Icon(Icons.person_outline, size: 26),
+                const Icon(Icons.person_outline, size: 32),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     Obj_Row.Name,
                     style: const TextStyle(
-                      fontSize: 24,
+                      fontSize: 28,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
                 ),
-                FilledButton.tonal(
-                  key: Int_Index == 0 ? _obj_EditKey : null,
-                  onPressed: _bool_Loading || obj_Session == null
-                      ? null
-                      : () => ShowEdit(obj_Session),
-                  child: const AppText('attendance.edit'),
+                const SizedBox(width: 8),
+                Flexible(
+                  fit: FlexFit.tight,
+                  child: AppText(
+                    Obj_Row.Status,
+                    textAlign: TextAlign.right,
+                    style: TextStyle(
+                      fontSize: 26,
+                      fontWeight: FontWeight.w800,
+                      color: obj_Session?.CheckOut == null
+                          ? AppTheme.GetCheckInColor(context)
+                          : AppTheme.GetCheckOutColor(context),
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -311,14 +353,15 @@ class _AttendancePageState extends State<AttendancePage> {
                   padding: const EdgeInsets.only(top: 12),
                   child: AppText(
                     'attendance.reason_line',
+                    textAlign: TextAlign.right,
                     Parameters: {
                       'mode': obj_Record.Mode.Label,
                       'kind': obj_Record.IsEdited
                           ? AppLanguage.GetText('attendance.edit_reason')
                           : AppLanguage.GetText('manual.reason'),
                       'reason': obj_Record.IsEdited
-                          ? (obj_Record.EditReason ??
-                                AppLanguage.GetText('attendance.no_reason'))
+                          ? obj_Record.EditReason ??
+                                AppLanguage.GetText('attendance.no_reason')
                           : obj_Record.ManualReason!,
                     },
                     style: const TextStyle(
@@ -327,26 +370,10 @@ class _AttendancePageState extends State<AttendancePage> {
                     ),
                   ),
                 ),
-            Align(
-              alignment: Alignment.centerRight,
-              child: Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: AppText(
-                  Obj_Row.Status,
-                  style: TextStyle(
-                    fontSize: 28,
-                    fontWeight: FontWeight.w800,
-                    color: obj_Session?.CheckOut == null
-                        ? AppTheme.GetCheckInColor(context)
-                        : AppTheme.GetCheckOutColor(context),
-                  ),
-                ),
-              ),
-            ),
             const SizedBox(height: 16),
             LayoutBuilder(
               builder: (obj_Context, obj_Constraints) {
-                final double dbl_Width = obj_Constraints.maxWidth >= 500
+                final double dbl_Width = obj_Constraints.maxWidth >= 600
                     ? (obj_Constraints.maxWidth - 16) / 2
                     : obj_Constraints.maxWidth;
                 return Wrap(
@@ -383,51 +410,53 @@ class _AttendancePageState extends State<AttendancePage> {
                             ),
                           ),
                           const SizedBox(height: 8),
-                          GetRecordTime(obj_Session?.CheckOut, '—'),
-                          if (obj_Session?.CheckIn != null &&
-                              obj_Session?.CheckOut == null) ...[
-                            const SizedBox(height: 8),
-                            if (_dic_People.containsKey(
-                              obj_Session!.First.UserID,
-                            ))
-                              Align(
-                                alignment: Alignment.centerLeft,
-                                child: TextButton.icon(
-                                  style: TextButton.styleFrom(
-                                    minimumSize: const Size(48, 48),
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                    ),
-                                    textStyle: const TextStyle(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                    iconSize: 16,
-                                    visualDensity: VisualDensity.compact,
-                                  ),
-                                  onPressed: _bool_Loading
-                                      ? null
-                                      : () => ShowManual(Session: obj_Session),
-                                  icon: const Icon(Icons.add),
-                                  label: const AppText('manual.add_checkout'),
-                                ),
+                          GetRecordTime(
+                            obj_Session?.CheckOut,
+                            '—',
+                            Session:
+                                obj_Session?.CheckIn != null &&
+                                    obj_Session?.CheckOut == null
+                                ? obj_Session
+                                : null,
+                          ),
+                          if (obj_Session != null &&
+                              ValidateMissingCheckout(obj_Session))
+                            AppText(
+                              'manual.missing_notice',
+                              style: TextStyle(
+                                color: Theme.of(context).colorScheme.error,
+                                fontWeight: FontWeight.w600,
                               ),
-
-                            if (ValidateMissingCheckout(obj_Session))
-                              AppText(
-                                'manual.missing_notice',
-                                style: TextStyle(
-                                  color: Theme.of(context).colorScheme.error,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                          ],
+                            ),
                         ],
                       ),
                     ),
                   ],
                 );
               },
+            ),
+            const SizedBox(height: 12),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                FilledButton.tonal(
+                  key: Int_Index == 0 ? _obj_EditKey : null,
+                  onPressed: _bool_Loading || obj_Session == null
+                      ? null
+                      : () => ShowEdit(obj_Session),
+                  child: const AppText('attendance.edit'),
+                ),
+                const SizedBox(width: 8),
+                TextButton(
+                  onPressed: _bool_Loading || obj_Session == null
+                      ? null
+                      : () => ShowDelete(obj_Session),
+                  style: TextButton.styleFrom(
+                    foregroundColor: Theme.of(context).colorScheme.error,
+                  ),
+                  child: const AppText('attendance.delete'),
+                ),
+              ],
             ),
           ],
         ),

@@ -11,10 +11,12 @@ class AttendanceExcelRequest {
     this.Month,
     this.Summaries, {
     this.LanguagePack = const {},
+    this.NightLabel = '22:00~06:00',
   });
   final DateTime Month;
   final List<AttendanceSummary> Summaries;
   final Map<String, String> LanguagePack;
+  final String NightLabel;
 }
 
 class AttendanceExcel {
@@ -60,6 +62,21 @@ class AttendanceExcel {
       verticalAlign: VerticalAlign.Center,
       numberFormat: NumFormat.custom(formatCode: '0.00'),
     );
+    int GetColumn(int Int_Column) => Int_Column == 0
+        ? 0
+        : Int_Column == 18
+        ? 1
+        : Int_Column + 1;
+    CellStyle GetDayStyle(CellStyle Obj_Style, int Int_Column) =>
+        Obj_Style.copyWith(
+          fontColorHexVal: ExcelColor.fromHexString(
+            Int_Column % 7 == 0
+                ? '#C62828'
+                : Int_Column % 7 == 6
+                ? '#1565C0'
+                : '#202020',
+          ),
+        );
     void SetCell(
       int Int_Row,
       int int_Column,
@@ -67,7 +84,10 @@ class AttendanceExcel {
       CellStyle obj_Style,
     ) {
       final obj_Cell = obj_Sheet.cell(
-        CellIndex.indexByColumnRow(columnIndex: int_Column, rowIndex: Int_Row),
+        CellIndex.indexByColumnRow(
+          columnIndex: GetColumn(int_Column),
+          rowIndex: Int_Row,
+        ),
       );
       obj_Cell.value = obj_Value;
       obj_Cell.cellStyle = obj_Style;
@@ -82,9 +102,12 @@ class AttendanceExcel {
       CellStyle obj_Style,
     ) {
       obj_Sheet.merge(
-        CellIndex.indexByColumnRow(columnIndex: int_Column, rowIndex: Int_Row),
         CellIndex.indexByColumnRow(
-          columnIndex: int_LastColumn,
+          columnIndex: GetColumn(int_Column),
+          rowIndex: Int_Row,
+        ),
+        CellIndex.indexByColumnRow(
+          columnIndex: GetColumn(int_LastColumn),
           rowIndex: int_LastRow,
         ),
       );
@@ -110,7 +133,9 @@ class AttendanceExcel {
       1,
       17,
       TextCellValue(
-        GetText('message.korea_standard_time_days_split_at_midnight'),
+        GetText('message.korea_standard_time_days_split_at_midnight', {
+          'night': Obj_Request.NightLabel,
+        }),
       ),
       CellStyle(fontSize: 11, fontFamily: '맑은 고딕'),
     );
@@ -128,15 +153,16 @@ class AttendanceExcel {
     obj_Sheet.setRowHeight(1, 24);
     obj_Sheet.setRowHeight(2, 24);
     obj_Sheet.setColumnWidth(0, 22);
+    obj_Sheet.setColumnWidth(1, 8);
     for (int int_Column = 1; int_Column <= 14; int_Column++) {
-      obj_Sheet.setColumnWidth(int_Column, 7);
+      obj_Sheet.setColumnWidth(GetColumn(int_Column), 7);
       SetCell(
         4,
         int_Column,
         TextCellValue(
           GetText(['일', '월', '화', '수', '목', '금', '토'][(int_Column - 1) % 7]),
         ),
-        obj_Header,
+        GetDayStyle(obj_Header, int_Column - 1),
       );
     }
     for (final obj_Label in {
@@ -146,7 +172,9 @@ class AttendanceExcel {
       17: '야간근무시간',
       18: 'monthly.shift',
     }.entries) {
-      if (obj_Label.key > 14) obj_Sheet.setColumnWidth(obj_Label.key, 18);
+      if (obj_Label.key > 14 && obj_Label.key != 18) {
+        obj_Sheet.setColumnWidth(GetColumn(obj_Label.key), 18);
+      }
       SetMerged(
         4,
         obj_Label.key,
@@ -164,7 +192,7 @@ class AttendanceExcel {
           5 + int_Row,
           1 + int_Column,
           int_Day > 0 && int_Day <= int_Days ? IntCellValue(int_Day) : null,
-          obj_Header,
+          GetDayStyle(obj_Header, int_Column),
         );
       }
     }
@@ -240,7 +268,7 @@ class AttendanceExcel {
                           3600,
                     )
                   : null,
-              obj_Style,
+              GetDayStyle(obj_Style, int_Column),
             );
           }
         }

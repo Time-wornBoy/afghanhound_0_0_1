@@ -11,6 +11,7 @@ import 'package:share_plus/share_plus.dart';
 
 import 'attendance_store.dart';
 import 'attendance_summary.dart';
+import 'night_work_period.dart';
 import 'attendance_excel.dart';
 
 class AttendanceMonthlyPage extends StatefulWidget {
@@ -33,6 +34,7 @@ class _AttendanceMonthlyPageState extends State<AttendanceMonthlyPage> {
   bool _bool_Loading = true;
   bool _bool_Exporting = false;
   String? _str_Error;
+  NightWorkPeriod _obj_Period = const NightWorkPeriod();
   final TextEditingController _obj_NameController = TextEditingController();
   String _str_Name = '';
   final GlobalKey _obj_MonthKey = GlobalKey();
@@ -45,7 +47,12 @@ class _AttendanceMonthlyPageState extends State<AttendanceMonthlyPage> {
   ]);
 
   List<AttendanceSummary> GetSummaries() =>
-      AttendanceSummary.GetSummary(_list_Sessions, _dic_People, _dt_Month)
+      AttendanceSummary.GetSummary(
+            _list_Sessions,
+            _dic_People,
+            _dt_Month,
+            Period: _obj_Period,
+          )
           .where(
             (obj_Summary) => obj_Summary.Name.toLowerCase().contains(
               _str_Name.trim().toLowerCase(),
@@ -68,6 +75,7 @@ class _AttendanceMonthlyPageState extends State<AttendanceMonthlyPage> {
       dt_Month,
       list_Summaries,
       LanguagePack: AppLanguage.GetPack(),
+      NightLabel: _obj_Period.Label,
     );
     final obj_Box = context.findRenderObject() as RenderBox?;
     final obj_Origin = obj_Box == null
@@ -134,11 +142,13 @@ class _AttendanceMonthlyPageState extends State<AttendanceMonthlyPage> {
       _str_Error = null;
     });
     try {
+      final obj_Period = await NightWorkPeriod.GetSaved();
       final list_Sessions = await widget.Store.GetSessions();
       final dic_People = await widget.Store.GetPeople();
       if (!mounted) return;
       setState(() {
         _list_Sessions = list_Sessions;
+        _obj_Period = obj_Period;
         _dic_People = dic_People;
         _list_Months = AttendanceSummary.GetMonths(DateTime.now());
         if (!_list_Months.contains(_dt_Month)) _dt_Month = _list_Months.first;
@@ -166,6 +176,13 @@ class _AttendanceMonthlyPageState extends State<AttendanceMonthlyPage> {
                 child: Center(
                   child: AppText(
                     ['일', '월', '화', '수', '목', '금', '토'][int_Index % 7],
+                    style: TextStyle(
+                      color: int_Index % 7 == 0
+                          ? Colors.red.shade700
+                          : int_Index % 7 == 6
+                          ? Colors.blue.shade700
+                          : null,
+                    ),
                   ),
                 ),
               ),
@@ -193,9 +210,12 @@ class _AttendanceMonthlyPageState extends State<AttendanceMonthlyPage> {
                                 AppText(
                                   '$int_Day',
                                   style: TextStyle(
-                                    fontSize: 12,
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.bold,
                                     color: int_Column % 7 == 0
                                         ? Colors.red.shade700
+                                        : int_Column % 7 == 6
+                                        ? Colors.blue.shade700
                                         : Theme.of(context)
                                               .colorScheme
                                               .onSurfaceVariant,
@@ -220,7 +240,7 @@ class _AttendanceMonthlyPageState extends State<AttendanceMonthlyPage> {
                                                 bool_Night
                                                     ? Icons.dark_mode
                                                     : Icons.light_mode,
-                                                size: 22,
+                                                size: 14,
                                                 semanticLabel:
                                                     AppLanguage.GetText(
                                                       bool_Night
@@ -243,7 +263,7 @@ class _AttendanceMonthlyPageState extends State<AttendanceMonthlyPage> {
                                                         ),
                                                 ),
                                                 style: const TextStyle(
-                                                  fontSize: 17,
+                                                  fontSize: 15,
                                                   fontWeight: FontWeight.bold,
                                                 ),
                                               ),
@@ -388,10 +408,11 @@ class _AttendanceMonthlyPageState extends State<AttendanceMonthlyPage> {
                 onChanged: (str_Name) => setState(() => _str_Name = str_Name),
               ),
             ),
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 16),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
               child: AppText(
                 'message.previous_3_months_korea_standard_time_completed',
+                Parameters: {'night': _obj_Period.Label},
                 textAlign: TextAlign.center,
               ),
             ),

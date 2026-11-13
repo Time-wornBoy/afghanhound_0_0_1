@@ -1,6 +1,8 @@
 // ignore_for_file: non_constant_identifier_names
 import 'package:flutter/material.dart';
 
+import 'night_work_tile.dart';
+
 import '../../common/app_language.dart';
 import '../../common/admin_pin.dart';
 import '../../common/app_tour.dart';
@@ -43,6 +45,7 @@ class SettingsPage extends StatelessWidget {
           child: Column(
             children: [
               const ThemeModeTile(),
+              const NightWorkTile(),
               ListTile(
                 leading: const Icon(Icons.fact_check_outlined),
                 title: const AppText('employeeconsent.history'),

@@ -128,7 +128,7 @@ void main() {
           ),
         );
         expect(
-          obj_Sheet.cell(CellIndex.indexByString('Q10')).value,
+          obj_Sheet.cell(CellIndex.indexByString('R10')).value,
           IntCellValue(int_Index == 0 ? 8 : 2),
         );
       }
