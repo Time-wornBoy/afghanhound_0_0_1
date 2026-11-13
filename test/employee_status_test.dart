@@ -139,6 +139,7 @@ void main() {
     await obj_Old.execute('DROP TABLE UserStatus');
     await obj_Old.execute('DROP TABLE AppConsents');
     await obj_Old.execute('DROP TABLE EmployeeConsents');
+    await SetLegacyEditSchema(obj_Old);
     await obj_Old.setVersion(6);
     await obj_Old.close();
     final obj_ReopenedStore = FaceProfileStore();

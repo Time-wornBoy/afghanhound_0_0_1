@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
+import 'package:afghanhound_0_0_1/common/app_language.dart';
 import 'package:afghanhound_0_0_1/features/attendance/attendance_ad_gate.dart';
 
 class TestConsentInformation extends ConsentInformation {
@@ -41,6 +42,36 @@ void main() {
     ConsentInformation.instance = obj_Consent;
   });
   tearDown(() => ConsentInformation.instance = obj_Original);
+
+  testWidgets('Monthly entry keeps its title while waiting for ads and PIN', (
+    obj_Tester,
+  ) async {
+    final obj_Verification = Completer<bool>();
+    await obj_Tester.pumpWidget(
+      MaterialApp(
+        home: AttendanceAdGate(
+          Title: 'settings.monthly',
+          ValidatePlatform: () => true,
+          ValidateAccess: (_) => obj_Verification.future,
+          Child: const Scaffold(body: Text('monthly destination')),
+        ),
+      ),
+    );
+    expect(
+      find.widgetWithText(AppBar, AppLanguage.GetText('settings.monthly')),
+      findsOneWidget,
+    );
+    expect(find.text('monthly destination'), findsNothing);
+    await obj_Tester.pump(const Duration(seconds: 15));
+    await obj_Tester.pump();
+    expect(
+      find.widgetWithText(AppBar, AppLanguage.GetText('settings.monthly')),
+      findsOneWidget,
+    );
+    obj_Verification.complete(true);
+    await obj_Tester.pumpAndSettle();
+    expect(find.text('monthly destination'), findsOneWidget);
+  });
 
   testWidgets(
     'Ad entry finishes before PIN and history stays locked until success',

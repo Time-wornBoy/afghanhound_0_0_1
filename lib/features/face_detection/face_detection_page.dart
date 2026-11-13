@@ -1,4 +1,4 @@
-// ignore_for_file: non_constant_identifier_names
+// ignore_for_file: non_constant_identifier_names, constant_identifier_names
 
 import 'dart:async';
 
@@ -33,6 +33,7 @@ import '../attendance/attendance_banner.dart';
 import '../attendance/attendance_feedback.dart';
 
 class FaceDetectionPage extends StatefulWidget {
+  static const Duration DetectionInterval = Duration(seconds: 1);
   const FaceDetectionPage({
     super.key,
     this.AutoStart = false,
@@ -212,6 +213,7 @@ class _FaceDetectionPageState extends State<FaceDetectionPage>
     final CameraController? obj_Controller = _obj_Controller;
     if (obj_Controller == null ||
         _bool_Processing ||
+        _obj_Feedback.ValidateHolding(DateTime.now()) ||
         _obj_Confirmation != null ||
         _bool_Saving ||
         !_bool_Active ||
@@ -222,7 +224,10 @@ class _FaceDetectionPageState extends State<FaceDetectionPage>
     }
     final dt_Now = DateTime.now();
     // 미리보기 프레임률과 검출 주기를 분리하여 ML Kit와 화면 갱신 부하를 줄입니다.
-    if (dt_Now.difference(_dt_LastDetection).inMilliseconds < 100) return;
+    if (dt_Now.difference(_dt_LastDetection) <
+        FaceDetectionPage.DetectionInterval) {
+      return;
+    }
     _dt_LastDetection = dt_Now;
     _bool_Processing = true;
     final DateTime dt_Captured = DateTime.now().toUtc();
@@ -235,6 +240,7 @@ class _FaceDetectionPageState extends State<FaceDetectionPage>
         obj_Controller.description,
         obj_Orientation,
       );
+      if (_obj_Feedback.ValidateHolding(DateTime.now())) return;
       if (mounted &&
           _bool_Active &&
           _bool_Requested &&
@@ -329,7 +335,8 @@ class _FaceDetectionPageState extends State<FaceDetectionPage>
     DateTime dt_Captured,
     AttendanceMode obj_Mode,
   ) async {
-    if (_obj_Confirmation != null ||
+    if (_obj_Feedback.ValidateHolding(DateTime.now()) ||
+        _obj_Confirmation != null ||
         _bool_Saving ||
         _str_CompletedName != null) {
       return;
@@ -515,7 +522,7 @@ class _FaceDetectionPageState extends State<FaceDetectionPage>
           if (!mounted || int_Generation != _int_Generation) return;
           setState(() {
             _obj_Confirmation = null;
-            if (_obj_Result?.Bounds.length == 1) {
+            if (bool_Created || _obj_Result?.Bounds.length == 1) {
               _obj_Feedback.SetMatch(
                 obj_Match.Profile!.UserID,
                 obj_Match.Profile!.Name,
@@ -601,7 +608,9 @@ class _FaceDetectionPageState extends State<FaceDetectionPage>
       _obj_Feedback.Reset();
       _bool_DialogOpen = false;
       _obj_Registration = _bool_Active && _bool_Requested ? obj_Request : null;
-      _obj_Enrollment = _obj_Registration == null ? null : FaceEnrollment();
+      _obj_Enrollment = _obj_Registration == null
+          ? null
+          : FaceEnrollment(FrameInterval: FaceDetectionPage.DetectionInterval);
       _obj_Confirmation = null;
       _str_RecognitionStatus = _obj_Registration == null
           ? '정면을 바라봐 주세요.'
@@ -710,6 +719,9 @@ class _FaceDetectionPageState extends State<FaceDetectionPage>
         .push<FaceRegistrationRequest>(
           MaterialPageRoute(
             builder: (_) => AttendanceAdGate(
+              Title: Monthly
+                  ? 'settings.monthly'
+                  : 'message.attendance_history',
               ValidateAccess: AdminPIN.ShowVerification,
               Child: AdminWorkspace(
                 Store: _obj_Attendance,
@@ -740,6 +752,36 @@ class _FaceDetectionPageState extends State<FaceDetectionPage>
     return Scaffold(
       bottomNavigationBar: const AttendanceBanner(),
       appBar: AppBar(
+        leading: PopupMenuButton<String>(
+          key: _obj_MenuKey,
+          tooltip: AppLanguage.GetText('menu.navigate'),
+          icon: const Icon(Icons.menu),
+          enabled:
+              !_bool_Saving &&
+              !_bool_Starting &&
+              !_bool_DialogOpen &&
+              _obj_Confirmation == null,
+          onSelected: (str_Action) {
+            if (str_Action == 'history') ShowAttendance();
+            if (str_Action == 'settings') ShowProfiles();
+            if (str_Action == 'monthly') ShowAttendance(Monthly: true);
+          },
+          itemBuilder: (_) => [
+            const PopupMenuItem(
+              value: 'monthly',
+              child: AppText('settings.monthly'),
+            ),
+            const PopupMenuItem(
+              value: 'history',
+              child: AppText('message.attendance_history'),
+            ),
+            PopupMenuItem(
+              value: 'settings',
+              enabled: _bool_Ready,
+              child: const AppText('settings.title'),
+            ),
+          ],
+        ),
         title: const AppText('message.attendance_check_2'),
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(44),
@@ -758,38 +800,7 @@ class _FaceDetectionPageState extends State<FaceDetectionPage>
             ),
           ),
         ),
-        actions: [
-          const AppHelpIcon(Message: 'help.attendance'),
-          PopupMenuButton<String>(
-            key: _obj_MenuKey,
-            icon: const Icon(Icons.menu),
-            enabled:
-                !_bool_Saving &&
-                !_bool_Starting &&
-                !_bool_DialogOpen &&
-                _obj_Confirmation == null,
-            onSelected: (str_Action) {
-              if (str_Action == 'history') ShowAttendance();
-              if (str_Action == 'settings') ShowProfiles();
-              if (str_Action == 'monthly') ShowAttendance(Monthly: true);
-            },
-            itemBuilder: (_) => [
-              const PopupMenuItem(
-                value: 'monthly',
-                child: AppText('settings.monthly'),
-              ),
-              const PopupMenuItem(
-                value: 'history',
-                child: AppText('message.attendance_history'),
-              ),
-              PopupMenuItem(
-                value: 'settings',
-                enabled: _bool_Ready,
-                child: const AppText('settings.title'),
-              ),
-            ],
-          ),
-        ],
+        actions: [const AppHelpIcon(Message: 'help.attendance')],
       ),
       body: SafeArea(
         child: ColoredBox(

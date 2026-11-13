@@ -77,10 +77,11 @@ void main() {
     final obj_Database = await FaceDatabase().GetDatabase();
     await obj_Database.insert('Users', {'UserKey': 'legacy', 'Name': '기존 직원'});
     await obj_Database.execute('DROP TABLE EmployeeConsents');
+    await SetLegacyEditSchema(obj_Database);
     await obj_Database.setVersion(8);
     await obj_Database.close();
     final obj_Reopened = await FaceDatabase().GetDatabase();
-    expect(await obj_Reopened.getVersion(), 9);
+    expect(await obj_Reopened.getVersion(), 10);
     expect((await obj_Reopened.query('Users')).single['Name'], '기존 직원');
     expect(await EmployeeConsentStore().GetAcceptedIDs(), isEmpty);
   });

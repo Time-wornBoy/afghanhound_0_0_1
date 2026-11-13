@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:afghanhound_0_0_1/common/app_language.dart';
 import 'package:afghanhound_0_0_1/common/app_theme.dart';
+import 'package:afghanhound_0_0_1/common/app_filter_field.dart';
 import 'package:afghanhound_0_0_1/features/attendance/attendance_store.dart';
 import 'package:afghanhound_0_0_1/features/attendance/attendance_summary.dart';
 import 'package:afghanhound_0_0_1/features/attendance/attendance_page.dart';
@@ -183,20 +184,22 @@ void main() {
           AttendancePage(Store: FilterAttendanceStore()),
           AttendanceMonthlyPage(Store: FilterAttendanceStore()),
         ]) {
-          await obj_Tester.pumpWidget(MaterialApp(theme: AppTheme.GetTheme(), home: obj_Page));
+          await obj_Tester.pumpWidget(
+            MaterialApp(theme: AppTheme.GetTheme(), home: obj_Page),
+          );
           await obj_Tester.pumpAndSettle();
           expect(obj_Tester.takeException(), isNull);
           if (obj_Page is AttendancePage) {
-            final obj_Name = obj_Tester.getRect(find.byType(TextField));
-            final obj_Status = obj_Tester.getRect(
-              find.byType(DropdownButtonFormField<String>),
-            );
-            final obj_Period = obj_Tester.getRect(
-              find.ancestor(
-                of: find.byIcon(Icons.date_range),
-                matching: find.byType(InputDecorator),
+            Rect GetField(String Str_Label) => obj_Tester.getRect(
+              find.byWidgetPredicate(
+                (obj_Widget) =>
+                    obj_Widget is AppFilterField &&
+                    obj_Widget.Label == Str_Label,
               ),
             );
+            final obj_Name = GetField('message.search_by_name');
+            final obj_Status = GetField('attendance.status_filter');
+            final obj_Period = GetField('attendance.period');
             final obj_Manual = obj_Tester.getRect(
               find.ancestor(
                 of: find.text('관리자 수동 입력'),

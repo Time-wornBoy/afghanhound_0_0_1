@@ -29,6 +29,8 @@ void main() {
           await obj_Database.execute(
             'CREATE TABLE Users (UserKey TEXT PRIMARY KEY, Name TEXT)',
           );
+          await FaceDatabase.SetAttendanceSchema(obj_Database);
+          await FaceDatabase.SetAttendanceEditSchema(obj_Database);
           await obj_Database.insert('Users', {
             'UserKey': 'existing',
             'Name': '직원',

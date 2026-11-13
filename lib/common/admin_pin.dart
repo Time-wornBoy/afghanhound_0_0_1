@@ -59,6 +59,7 @@ class AdminPIN {
   }
 
   static Future<bool> ShowVerification(BuildContext Obj_Context) async {
+    if (AdminSession.Instance.IsVerified) return true;
     final bool bool_Verified =
         await Navigator.of(
           Obj_Context,

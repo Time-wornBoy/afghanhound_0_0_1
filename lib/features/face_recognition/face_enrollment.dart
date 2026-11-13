@@ -4,6 +4,13 @@ import 'face_profile.dart';
 import 'face_consensus.dart';
 
 class FaceEnrollment {
+  FaceEnrollment({Duration FrameInterval = const Duration(milliseconds: 100)})
+    : _int_HoldMilliseconds = FrameInterval.inMilliseconds * 2 > 600
+          ? FrameInterval.inMilliseconds * 2
+          : 600,
+      _int_MaxFrameGap = FrameInterval.inMilliseconds + 300;
+  final int _int_HoldMilliseconds;
+  final int _int_MaxFrameGap;
   final List<Map<String, List<double>>> _list_Samples = [];
   DateTime? _dt_LastValid;
   DateTime? _dt_LastFrame;
@@ -11,9 +18,14 @@ class FaceEnrollment {
   int _int_StableMilliseconds = 0;
   int _int_StableFrames = 0;
   bool get IsHolding => _bool_PreviousValid;
-  double get Progress => (_int_StableMilliseconds / 600).clamp(0.0, 1.0);
+  double get Progress =>
+      (_int_StableMilliseconds / _int_HoldMilliseconds).clamp(0.0, 1.0);
   double get RemainingSeconds =>
-      (600 - _int_StableMilliseconds).clamp(0, 600) / 1000;
+      (_int_HoldMilliseconds - _int_StableMilliseconds).clamp(
+        0,
+        _int_HoldMilliseconds,
+      ) /
+      1000;
   String get PoseGuide => _str_PoseGuide;
   int get TurnDirection => _int_TurnDirection;
   int _int_TurnDirection = 0;
@@ -37,7 +49,7 @@ class FaceEnrollment {
 
   bool ValidatePose(double? Dbl_Yaw, DateTime dt_Now) {
     if (_dt_LastFrame != null &&
-        dt_Now.difference(_dt_LastFrame!).inMilliseconds > 400) {
+        dt_Now.difference(_dt_LastFrame!).inMilliseconds > _int_MaxFrameGap) {
       ResetStability();
     }
     final bool bool_Valid =
@@ -89,7 +101,8 @@ class FaceEnrollment {
     _dt_LastValid = dt_Now;
     _dt_LastFrame = dt_Now;
     _int_StableFrames++;
-    return _int_StableFrames >= 3 && _int_StableMilliseconds >= 600;
+    return _int_StableFrames >= 3 &&
+        _int_StableMilliseconds >= _int_HoldMilliseconds;
   }
 
   void SetSample(Map<String, List<double>> Dic_Embeddings) {

@@ -46,6 +46,10 @@ void main() {
         ),
       );
       await Obj_Tester.pumpAndSettle();
+      expect(
+        Obj_Tester.getRect(find.text('퇴근 기록 보완')).top,
+        greaterThan(Obj_Tester.getRect(find.text('—')).bottom),
+      );
       await Obj_Tester.tap(find.text('어떻게 써요?'));
       await Obj_Tester.pumpAndSettle();
       expect(find.text('1 / 6'), findsOneWidget);
@@ -156,7 +160,13 @@ void main() {
       await Obj_Tester.pumpAndSettle();
       expect(bool_Result, isNull);
       expect(find.text('잠시 광고가 표시됩니다'), findsOneWidget);
-      expect(find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextButton)), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.byType(TextButton),
+        ),
+        findsNothing,
+      );
       await Obj_Tester.tapAt(const Offset(5, 5));
       await Obj_Tester.pumpAndSettle();
       expect(bool_Result, isNull);
@@ -169,4 +179,3 @@ void main() {
     },
   );
 }
-

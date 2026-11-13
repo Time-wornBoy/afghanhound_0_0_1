@@ -5,6 +5,14 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'app_language.dart';
 
 class AppTheme {
+  static Color GetCheckInColor(BuildContext Obj_Context) =>
+      Theme.of(Obj_Context).brightness == Brightness.dark
+      ? const Color(0xFF81C784)
+      : const Color(0xFF237A3B);
+  static Color GetCheckOutColor(BuildContext Obj_Context) =>
+      Theme.of(Obj_Context).brightness == Brightness.dark
+      ? const Color(0xFF90CAF9)
+      : const Color(0xFF1565C0);
   static final ValueNotifier<ThemeMode> ModeValue = ValueNotifier(
     ThemeMode.system,
   );
@@ -53,6 +61,14 @@ class AppTheme {
         : const Color(0xFFF7F4EF);
     final obj_Shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(16),
+    );
+    const obj_ControlSize = Size(48, 52);
+    const obj_ControlPadding = EdgeInsets.symmetric(
+      horizontal: 22,
+      vertical: 14,
+    );
+    final obj_ControlShape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(14),
     );
     return ThemeData(
       useMaterial3: true,
@@ -122,19 +138,16 @@ class AppTheme {
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          minimumSize: const Size(48, 52),
-          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
+          minimumSize: obj_ControlSize,
+          padding: obj_ControlPadding,
+          shape: obj_ControlShape,
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          minimumSize: const Size(48, 48),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
+          minimumSize: obj_ControlSize,
+          padding: obj_ControlPadding,
+          shape: obj_ControlShape,
           side: BorderSide(color: obj_Scheme.outlineVariant),
           backgroundColor: obj_Scheme.surface,
         ),

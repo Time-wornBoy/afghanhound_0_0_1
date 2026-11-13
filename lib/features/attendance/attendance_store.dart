@@ -20,6 +20,7 @@ class AttendanceRecord {
     this.OriginalAtUTC,
     this.LatestEditID = 0,
     this.ManualReason,
+    this.EditReason,
     this.EnteredAtUTC,
     this.PairingOrder = 0,
   });
@@ -31,6 +32,7 @@ class AttendanceRecord {
   final DateTime? OriginalAtUTC;
   final int LatestEditID;
   final String? ManualReason;
+  final String? EditReason;
   final DateTime? EnteredAtUTC;
   final int PairingOrder;
   bool get IsManual => ManualReason != null;
@@ -136,6 +138,7 @@ class AttendanceStore {
         ),
         LatestEditID: (dic_Row['LatestEditID'] as int?) ?? 0,
         ManualReason: dic_Row['ManualReason'] as String?,
+        EditReason: dic_Row['EditReason'] as String?,
         EnteredAtUTC: dic_Row['EnteredAtUTC'] == null
             ? null
             : DateTime.fromMillisecondsSinceEpoch(
@@ -364,8 +367,12 @@ class AttendanceStore {
   Future<void> SetSession(
     AttendanceSession Obj_Session,
     DateTime? dt_CheckIn,
-    DateTime? dt_CheckOut,
-  ) async {
+    DateTime? dt_CheckOut, {
+    String? Reason,
+  }) async {
+    if (Reason != null && Reason.trim().length > 500) {
+      throw StateError('manual.reason_required');
+    }
     final obj_Database = await _obj_Database.GetDatabase();
     await obj_Database.transaction((obj_Transaction) async {
       final list_Records = ConvertRecords(
@@ -430,6 +437,9 @@ class AttendanceStore {
         );
         if (obj_Previous.CapturedAtUTC == obj_Change.value) continue;
         await obj_Transaction.insert('AttendanceEdits', {
+          'EditReason': Reason == null || Reason.trim().isEmpty
+              ? null
+              : Reason.trim(),
           'RecordKey': obj_Change.key,
           'PreviousAtUTC': obj_Previous.CapturedAtUTC.millisecondsSinceEpoch,
           'UpdatedAtUTC': obj_Change.value.millisecondsSinceEpoch,

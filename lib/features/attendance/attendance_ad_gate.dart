@@ -14,10 +14,12 @@ class AttendanceAdGate extends StatefulWidget {
   const AttendanceAdGate({
     super.key,
     required this.Child,
+    this.Title = 'message.attendance_history',
     this.ValidatePlatform = ValidateAndroid,
     this.ValidateAccess,
   });
   final Widget Child;
+  final String Title;
   final bool Function() ValidatePlatform;
   final Future<bool> Function(BuildContext)? ValidateAccess;
 
@@ -251,7 +253,7 @@ class _AttendanceAdGateState extends State<AttendanceAdGate> {
   Widget build(BuildContext Obj_Context) {
     if (_bool_Opening || _bool_Verifying) {
       return Scaffold(
-        appBar: AppBar(title: const AppText('message.attendance_history')),
+        appBar: AppBar(title: AppText(widget.Title)),
         body: Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,

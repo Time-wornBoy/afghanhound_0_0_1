@@ -13,6 +13,7 @@ class EditedAttendanceStore extends AttendanceStore {
         CapturedAtUTC: DateTime.utc(2026, 10, 30, 0, 10),
         OriginalAtUTC: DateTime.utc(2026, 10, 30),
         LatestEditID: 2,
+        EditReason: '시간 확인 후 정정',
       ),
       CheckOut: AttendanceRecord(
         Name: '표시 테스트',

@@ -21,7 +21,7 @@ class FaceDatabase {
   Future<Database> OpenDatabase() async {
     try {
       final obj_Options = OpenDatabaseOptions(
-        version: 9,
+        version: 10,
         onConfigure: (obj_Database) async {
           await obj_Database.execute('PRAGMA foreign_keys = ON');
         },
@@ -52,6 +52,7 @@ class FaceDatabase {
           await SetUserStatusSchema(obj_Database);
           await SetConsentSchema(obj_Database);
           await SetEmployeeConsentSchema(obj_Database);
+          await SetEditReasonSchema(obj_Database);
         },
         onUpgrade: (obj_Database, int_Previous, int_Current) async {
           if (int_Previous < 2) {
@@ -73,6 +74,7 @@ class FaceDatabase {
           if (int_Previous < 7) await SetUserStatusSchema(obj_Database);
           if (int_Previous < 8) await SetConsentSchema(obj_Database);
           if (int_Previous < 9) await SetEmployeeConsentSchema(obj_Database);
+          if (int_Previous < 10) await SetEditReasonSchema(obj_Database);
         },
       );
       final obj_Factory = TestFactory;
@@ -90,6 +92,19 @@ class FaceDatabase {
       _future_Database = null;
       rethrow;
     }
+  }
+
+  static Future<void> SetEditReasonSchema(DatabaseExecutor Obj_Database) async {
+    await Obj_Database.execute(
+      'ALTER TABLE AttendanceEdits ADD COLUMN EditReason TEXT',
+    );
+    await Obj_Database.execute('DROP VIEW AttendanceEffectiveRecords');
+    await Obj_Database.execute('''CREATE VIEW AttendanceEffectiveRecords AS
+      SELECT r.*, COALESCE(e.UpdatedAtUTC, r.CapturedAtUTC) AS EffectiveAtUTC,
+        COALESCE(e.EditKey, 0) AS LatestEditID, e.EditReason AS EditReason
+      FROM AttendanceRecords r LEFT JOIN AttendanceEdits e ON e.EditKey = (
+        SELECT MAX(h.EditKey) FROM AttendanceEdits h WHERE h.RecordKey = r.RecordKey
+      )''');
   }
 
   static Future<void> SetEmployeeConsentSchema(

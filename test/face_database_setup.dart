@@ -22,3 +22,16 @@ void SetDatabaseTests() {
     );
   });
 }
+
+Future<void> SetLegacyEditSchema(Database Obj_Database) async {
+  await Obj_Database.execute('DROP VIEW AttendanceEffectiveRecords');
+  await Obj_Database.execute(
+    'ALTER TABLE AttendanceEdits DROP COLUMN EditReason',
+  );
+  await Obj_Database.execute('''CREATE VIEW AttendanceEffectiveRecords AS
+    SELECT r.*, COALESCE(e.UpdatedAtUTC, r.CapturedAtUTC) AS EffectiveAtUTC,
+      COALESCE(e.EditKey, 0) AS LatestEditID
+    FROM AttendanceRecords r LEFT JOIN AttendanceEdits e ON e.EditKey = (
+      SELECT MAX(h.EditKey) FROM AttendanceEdits h WHERE h.RecordKey = r.RecordKey
+    )''');
+}

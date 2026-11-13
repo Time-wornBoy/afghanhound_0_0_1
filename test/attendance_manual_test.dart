@@ -299,7 +299,7 @@ void main() {
       );
       await Obj_Tester.pumpAndSettle();
       expect(find.textContaining('퇴근 기록 없음 · 확인 필요'), findsOneWidget);
-      expect(find.textContaining('사유: 얼굴인식 실패'), findsOneWidget);
+      expect(find.textContaining('사유 (필수): 얼굴인식 실패'), findsOneWidget);
       expect(find.textContaining('등록 시각: 2026-01-01 10:00:00'), findsOneWidget);
       await Obj_Tester.tap(find.byType(DropdownButtonFormField<String>));
       await Obj_Tester.pumpAndSettle();

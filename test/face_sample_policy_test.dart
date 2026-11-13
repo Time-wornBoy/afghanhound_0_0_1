@@ -174,6 +174,7 @@ void main() {
       await obj_Database.execute('DROP TABLE FaceSampleUsage');
       await obj_Database.execute('DROP TABLE AppConsents');
       await obj_Database.execute('DROP TABLE EmployeeConsents');
+      await SetLegacyEditSchema(obj_Database);
       await obj_Database.setVersion(4);
       await obj_Database.close();
       final obj_Loaded = (await FaceProfileStore().GetProfiles()).single;
@@ -183,7 +184,7 @@ void main() {
         obj_Loaded.Usage.every((obj_Usage) => obj_Usage.Observations == 0),
         isTrue,
       );
-      expect(await (await FaceDatabase().GetDatabase()).getVersion(), 9);
+      expect(await (await FaceDatabase().GetDatabase()).getVersion(), 10);
     },
   );
 }

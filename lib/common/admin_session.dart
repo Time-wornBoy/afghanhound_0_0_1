@@ -17,6 +17,7 @@ class AdminSession extends ChangeNotifier with WidgetsBindingObserver {
   int _int_Epoch = 0;
   int get Epoch => _int_Epoch;
   bool get IsLocked => _int_Areas > 0 && !_bool_Verified;
+  bool get IsVerified => _int_Areas > 0 && _bool_Verified;
 
   void SetVerified() {
     _bool_Verified = true;

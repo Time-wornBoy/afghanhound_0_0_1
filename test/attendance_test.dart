@@ -1,5 +1,7 @@
 // ignore_for_file: non_constant_identifier_names
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:afghanhound_0_0_1/common/app_language.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as path;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -43,6 +45,10 @@ FaceConsensus GetMatch(String Str_Key) => FaceConsensus(
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   SetDatabaseTests();
+  setUp(() async {
+    FlutterSecureStorage.setMockInitialValues({});
+    await AppLanguage.Initialize();
+  });
   test(
     'Atomic latest-log validation is separate for users and survives midnight',
     () async {
@@ -168,7 +174,7 @@ void main() {
     );
     await obj_Old.close();
     final obj_New = await FaceDatabase().GetDatabase();
-    expect(await obj_New.getVersion(), 9);
+    expect(await obj_New.getVersion(), 10);
     expect((await obj_New.query('Users')).single['UserKey'], 'legacy');
     expect(await obj_New.query('AttendanceRecords'), isEmpty);
   });
@@ -320,7 +326,17 @@ void main() {
     expect(obj_Feedback.Title, '김태윤님 출근되었습니다.');
     SetMatch(8);
     expect(obj_Feedback.Title, '김태윤님 출근되었습니다.');
-    SetMatch(9);
+    SetMatch(9, Str_UserID: 'B');
+    expect(
+      obj_Feedback.ValidateHolding(dt_Start.add(const Duration(seconds: 9))),
+      isTrue,
+    );
+    expect(obj_Feedback.Title, '김태윤님 출근되었습니다.');
+    SetMatch(10);
+    expect(
+      obj_Feedback.ValidateHolding(dt_Start.add(const Duration(seconds: 10))),
+      isFalse,
+    );
     expect(obj_Feedback.Title, contains('이미 출근'));
   });
 
@@ -571,10 +587,12 @@ void main() {
       obj_Session,
       dt_Start.add(const Duration(minutes: 10)),
       null,
+      Reason: '시간 확인 후 정정',
     );
     final obj_Result = (await obj_Store.GetSessions()).single.CheckIn!;
     expect(obj_Result.OriginalAtUTC, dt_Start);
     expect(obj_Result.DisplayTime, '2026-10-30 09:10:00');
+    expect(obj_Result.EditReason, '시간 확인 후 정정');
     expect(
       (await obj_Store.GetLatest('A'))!.CapturedAtUTC,
       obj_Result.CapturedAtUTC,
@@ -595,16 +613,17 @@ void main() {
       );
       await Obj_Tester.pumpAndSettle();
       expect(find.text('09:10:00'), findsOneWidget);
-      expect(find.text('수정됨 (기존시간 2026-10-30 09:00:00)'), findsOneWidget);
-      expect(find.textContaining('수정됨'), findsOneWidget);
-      await Obj_Tester.ensureVisible(
-        find.text('수정됨 (기존시간 2026-10-30 09:00:00)'),
-      );
-      await Obj_Tester.pumpAndSettle();
+      expect(find.text('수정됨'), findsOneWidget);
+      expect(find.textContaining('시간 확인 후 정정'), findsOneWidget);
       expect(
-        find.text('수정됨 (기존시간 2026-10-30 09:00:00)').hitTestable(),
-        findsOneWidget,
+        Obj_Tester.getRect(find.textContaining('시간 확인 후 정정')).top,
+        lessThan(Obj_Tester.getRect(find.text('09:10:00')).top),
       );
+      expect(
+        Obj_Tester.getRect(find.text('수정됨')).left,
+        greaterThan(Obj_Tester.getRect(find.text('09:10:00')).right),
+      );
+      expect(find.byTooltip('수정됨 (기존시간 2026-10-30 09:00:00)'), findsOneWidget);
       expect(Obj_Tester.takeException(), isNull);
     },
   );

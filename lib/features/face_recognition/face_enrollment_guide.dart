@@ -1,4 +1,6 @@
 // ignore_for_file: non_constant_identifier_names
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../common/app_language.dart';
@@ -23,13 +25,21 @@ class FaceEnrollmentGuide extends StatelessWidget {
       child: LayoutBuilder(
         builder: (obj_Context, obj_Constraints) {
           final bool bool_Compact = obj_Constraints.maxHeight < 400;
+          // Keep the face opening portrait-shaped even on wide tablet screens.
+          final double dbl_Width = math.min(
+            320.0,
+            math.min(
+              obj_Constraints.maxWidth * .72,
+              obj_Constraints.maxHeight * .58 * .75,
+            ),
+          );
           final obj_Hole = Rect.fromCenter(
             center: Offset(
               obj_Constraints.maxWidth / 2,
               obj_Constraints.maxHeight * .6,
             ),
-            width: obj_Constraints.maxWidth * .72,
-            height: obj_Constraints.maxHeight * .58,
+            width: dbl_Width,
+            height: dbl_Width / .75,
           );
           return Stack(
             fit: StackFit.expand,

@@ -1,14 +1,20 @@
-// ignore_for_file: non_constant_identifier_names
+// ignore_for_file: non_constant_identifier_names, constant_identifier_names
 import 'attendance_store.dart';
 
-/// 한 사람의 연속 인식 중에만 3초 안내 대기를 유지합니다.
+/// 저장 성공 후에는 다음 인식보다 완료 안내를 우선합니다.
 class AttendanceFeedback {
+  static const Duration SuccessDuration = Duration(seconds: 4);
   String? _str_UserID;
   AttendanceMode? _obj_Mode;
   DateTime? _dt_Started;
   String? Title;
   String? Detail;
   AttendanceMode? SuccessMode;
+
+  bool ValidateHolding(DateTime Dt_Now) =>
+      SuccessMode != null &&
+      _dt_Started != null &&
+      Dt_Now.difference(_dt_Started!) < SuccessDuration;
 
   void Reset() {
     _str_UserID = null;
@@ -27,6 +33,7 @@ class AttendanceFeedback {
     required bool Bool_Created,
     AttendanceRecord? Obj_Latest,
   }) {
+    if (!Bool_Created && ValidateHolding(dt_Now)) return;
     if (_str_UserID != Str_UserID || _obj_Mode != obj_Mode) {
       Reset();
       _str_UserID = Str_UserID;

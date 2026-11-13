@@ -137,7 +137,7 @@ void main() {
     },
   );
 
-  testWidgets('Editing an existing attendance record requires PIN again', (
+  testWidgets('Editing outside a verified admin area requires PIN', (
     obj_Tester,
   ) async {
     await obj_Tester.pumpWidget(
@@ -154,5 +154,27 @@ void main() {
     await obj_Tester.tap(obj_Edit);
     await obj_Tester.pumpAndSettle();
     expect(find.byType(AdminPINPage), findsOneWidget);
+  });
+  testWidgets('Verified admin area allows editing without a second PIN', (
+    obj_Tester,
+  ) async {
+    AdminSession.Instance.SetVerified();
+    await obj_Tester.pumpWidget(
+      MaterialApp(
+        home: AdminArea(
+          Child: AttendancePage(
+            Store: EditedAttendanceStore(),
+            GetNow: () => DateTime.utc(2026, 10, 30),
+          ),
+        ),
+      ),
+    );
+    await obj_Tester.pumpAndSettle();
+    await obj_Tester.tap(find.text('수정하기'));
+    await obj_Tester.pumpAndSettle();
+    expect(find.byType(AdminPINPage), findsNothing);
+    expect(find.byType(AttendanceEditDialog), findsOneWidget);
+    await obj_Tester.pumpWidget(const SizedBox());
+    expect(AdminSession.Instance.IsVerified, isFalse);
   });
 }
