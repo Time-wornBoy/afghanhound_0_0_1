@@ -6,6 +6,9 @@ class AttendanceSummary {
   final String UserID;
   final String Name;
   final Map<int, int> DailySeconds = {};
+  final Map<int, int> DailyNightSeconds = {};
+  int GetDaySeconds(int Int_Day) =>
+      (DailySeconds[Int_Day] ?? 0) - (DailyNightSeconds[Int_Day] ?? 0);
   int NightSeconds = 0;
   int get WorkDays => DailySeconds.length;
   int get TotalSeconds => DailySeconds.values.fold(
@@ -72,9 +75,13 @@ class AttendanceSummary {
                 ? dt_Stop
                 : list_Window.last;
             if (dt_Right.isAfter(dt_Left)) {
-              obj_Summary.NightSeconds += dt_Right
-                  .difference(dt_Left)
-                  .inSeconds;
+              final int_NightSeconds = dt_Right.difference(dt_Left).inSeconds;
+              obj_Summary.NightSeconds += int_NightSeconds;
+              obj_Summary.DailyNightSeconds.update(
+                dt_Day.day,
+                (int_Value) => int_Value + int_NightSeconds,
+                ifAbsent: () => int_NightSeconds,
+              );
             }
           }
         }

@@ -1,4 +1,6 @@
 {
+"monthly.day": "Day (06:00–22:00)", "monthly.night": "Night (22:00–06:00)", "monthly.day_short": "Day", "monthly.night_short": "Night", "monthly.shift": "Shift",
+
   "attendance.status_filter": "Status",
   "app.name": "딱근퇴",
   "app.tagline": "One look. Clock in and out.",

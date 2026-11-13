@@ -42,10 +42,10 @@ void main() {
     final int_Index = list_Summaries.indexWhere(
       (obj_Item) => obj_Item.UserID == 'A',
     );
-    final int_Row = 10 + int_Index * 4;
+    final int_Row = 10 + int_Index * 7;
     expect(GetValue('A$int_Row'), TextCellValue('김태윤'));
-    expect(GetValue('J$int_Row'), IntCellValue(4));
-    expect(GetValue('K$int_Row'), IntCellValue(5));
+    expect(GetValue('J$int_Row'), IntCellValue(2));
+    expect(GetValue('K$int_Row'), IntCellValue(0));
     expect(GetValue('P$int_Row'), IntCellValue(2));
     expect(GetValue('Q$int_Row'), IntCellValue(9));
     expect(GetValue('R$int_Row'), IntCellValue(7));

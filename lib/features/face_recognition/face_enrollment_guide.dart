@@ -1,10 +1,9 @@
 // ignore_for_file: non_constant_identifier_names
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
 import '../../common/app_language.dart';
-import '../../common/app_tour.dart';
+
 import 'face_enrollment.dart';
 
 class FaceEnrollmentGuide extends StatelessWidget {
@@ -25,31 +24,22 @@ class FaceEnrollmentGuide extends StatelessWidget {
       child: LayoutBuilder(
         builder: (obj_Context, obj_Constraints) {
           final bool bool_Compact = obj_Constraints.maxHeight < 400;
-          // Keep the face opening portrait-shaped even on wide tablet screens.
-          final double dbl_Width = math.min(
-            320.0,
-            math.min(
-              obj_Constraints.maxWidth * .72,
-              obj_Constraints.maxHeight * .58 * .75,
-            ),
-          );
-          final obj_Hole = Rect.fromCenter(
-            center: Offset(
-              obj_Constraints.maxWidth / 2,
-              obj_Constraints.maxHeight * .6,
-            ),
-            width: dbl_Width,
-            height: dbl_Width / .75,
-          );
           return Stack(
             fit: StackFit.expand,
             children: [
-              CustomPaint(
-                painter: AppSpotlightPainter(
-                  Hole: obj_Hole,
-                  Oval: true,
-                  ColorValue: obj_Color,
-                ),
+              const Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                height: 76,
+                child: ColoredBox(color: Colors.black54),
+              ),
+              Positioned(
+                left: 0,
+                right: 0,
+                top: 0,
+                height: obj_Constraints.maxHeight * .36 + 8,
+                child: const ColoredBox(color: Colors.black54),
               ),
               Positioned(
                 top: 8,

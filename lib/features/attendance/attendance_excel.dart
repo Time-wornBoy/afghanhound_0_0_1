@@ -144,6 +144,7 @@ class AttendanceExcel {
       15: '총 근무일',
       16: '총 근무시간',
       17: '야간근무시간',
+      18: 'monthly.shift',
     }.entries) {
       if (obj_Label.key > 14) obj_Sheet.setColumnWidth(obj_Label.key, 18);
       SetMerged(
@@ -177,7 +178,7 @@ class AttendanceExcel {
       SetMerged(
         int_Start,
         0,
-        int_Start + int_Rows - 1,
+        int_Start + int_Rows * 2 - 1,
         0,
         TextCellValue(obj_Summary.Name),
         CellStyle(
@@ -191,7 +192,7 @@ class AttendanceExcel {
       SetMerged(
         int_Start,
         15,
-        int_Start + int_Rows - 1,
+        int_Start + int_Rows * 2 - 1,
         15,
         IntCellValue(obj_Summary.WorkDays),
         obj_Style,
@@ -199,7 +200,7 @@ class AttendanceExcel {
       SetMerged(
         int_Start,
         16,
-        int_Start + int_Rows - 1,
+        int_Start + int_Rows * 2 - 1,
         16,
         DoubleCellValue(obj_Summary.TotalSeconds / 3600),
         obj_Style,
@@ -207,28 +208,44 @@ class AttendanceExcel {
       SetMerged(
         int_Start,
         17,
-        int_Start + int_Rows - 1,
+        int_Start + int_Rows * 2 - 1,
         17,
         DoubleCellValue(obj_Summary.NightSeconds / 3600),
         obj_Style,
       );
       for (int int_Row = 0; int_Row < int_Rows; int_Row++) {
-        obj_Sheet.setRowHeight(int_Start + int_Row, 25);
-        for (int int_Column = 0; int_Column < 14; int_Column++) {
-          final int_Day = int_Row * 14 + int_Column - int_Offset + 1;
+        for (int int_Shift = 0; int_Shift < 2; int_Shift++) {
+          final int_OutputRow = int_Start + int_Row * 2 + int_Shift;
+          obj_Sheet.setRowHeight(int_OutputRow, 25);
           SetCell(
-            int_Start + int_Row,
-            1 + int_Column,
-            int_Day > 0 && int_Day <= int_Days
-                ? DoubleCellValue(
-                    (obj_Summary.DailySeconds[int_Day] ?? 0) / 3600,
-                  )
-                : null,
-            obj_Style,
+            int_OutputRow,
+            18,
+            TextCellValue(
+              GetText(
+                int_Shift == 0 ? 'monthly.day_short' : 'monthly.night_short',
+              ),
+            ),
+            obj_Header,
           );
+          for (int int_Column = 0; int_Column < 14; int_Column++) {
+            final int_Day = int_Row * 14 + int_Column - int_Offset + 1;
+            SetCell(
+              int_OutputRow,
+              1 + int_Column,
+              int_Day > 0 && int_Day <= int_Days
+                  ? DoubleCellValue(
+                      (int_Shift == 0
+                              ? obj_Summary.GetDaySeconds(int_Day)
+                              : obj_Summary.DailyNightSeconds[int_Day] ?? 0) /
+                          3600,
+                    )
+                  : null,
+              obj_Style,
+            );
+          }
         }
       }
-      int_Start += int_Rows + 1;
+      int_Start += int_Rows * 2 + 1;
     }
     if (Obj_Request.Summaries.isEmpty) {
       SetMerged(

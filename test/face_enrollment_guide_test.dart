@@ -13,7 +13,7 @@ void main() {
     Size(1280, 800),
     Size(800, 1280),
   ]) {
-    testWidgets('Face opening keeps portrait proportions at $obj_Size', (
+    testWidgets('Guide leaves camera unobscured and fits at $obj_Size', (
       obj_Tester,
     ) async {
       await obj_Tester.binding.setSurfaceSize(obj_Size);
@@ -26,17 +26,20 @@ void main() {
           ),
         ),
       );
-      final obj_Paint = obj_Tester
-          .widgetList<CustomPaint>(find.byType(CustomPaint))
-          .singleWhere(
-            (obj_Widget) => obj_Widget.painter is AppSpotlightPainter,
-          );
-      final obj_Hole = (obj_Paint.painter! as AppSpotlightPainter).Hole!;
-      expect(obj_Hole.width / obj_Hole.height, closeTo(.75, .001));
-      expect(obj_Hole.width, lessThanOrEqualTo(320));
-      expect(obj_Hole.left, greaterThanOrEqualTo(0));
-      expect(obj_Hole.right, lessThanOrEqualTo(obj_Size.width));
-      expect(obj_Hole.bottom, lessThanOrEqualTo(obj_Size.height));
+      expect(
+        obj_Tester
+            .widgetList<CustomPaint>(find.byType(CustomPaint))
+            .where((obj_Widget) => obj_Widget.painter is AppSpotlightPainter),
+        isEmpty,
+      );
+      expect(find.text('정면을 바라봐 주세요.'), findsOneWidget);
+      expect(
+        find.byWidgetPredicate(
+          (obj_Widget) =>
+              obj_Widget is ColoredBox && obj_Widget.color == Colors.black54,
+        ),
+        findsNWidgets(2),
+      );
       expect(obj_Tester.takeException(), isNull);
     });
   }

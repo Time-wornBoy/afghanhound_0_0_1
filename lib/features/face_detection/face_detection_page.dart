@@ -831,7 +831,6 @@ class _FaceDetectionPageState extends State<FaceDetectionPage>
               if (_obj_Enrollment != null &&
                   _obj_Registration?.IsAdditionalSample == false)
                 Positioned.fill(
-                  bottom: 76,
                   child: FaceEnrollmentGuide(
                     Enrollment: _obj_Enrollment!,
                     Status: _str_RecognitionStatus,

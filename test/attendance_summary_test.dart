@@ -1,5 +1,7 @@
 // ignore_for_file: non_constant_identifier_names
 import 'package:flutter/material.dart';
+import 'package:excel/excel.dart';
+import 'package:afghanhound_0_0_1/features/attendance/attendance_excel.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:afghanhound_0_0_1/common/app_language.dart';
@@ -69,7 +71,33 @@ void main() {
     expect(obj_Result.DailySeconds, {5: 4 * 3600, 6: 5 * 3600});
     expect(obj_Result.TotalSeconds, 9 * 3600);
     expect(obj_Result.NightSeconds, 7 * 3600);
+    expect(obj_Result.DailyNightSeconds, {5: 2 * 3600, 6: 5 * 3600});
+    expect(obj_Result.GetDaySeconds(5), 2 * 3600);
+    expect(obj_Result.GetDaySeconds(6), 0);
     expect(obj_Result.WorkDays, 2);
+    final obj_Excel = Excel.decodeBytes(
+      AttendanceExcel.GetBytes(
+        AttendanceExcelRequest(DateTime.utc(2026, 10), [obj_Result]),
+      ),
+    );
+    final obj_Sheet = obj_Excel.tables.values.single;
+    // October 5 is column J; the employee starts on row 10.
+    expect(
+      obj_Sheet.cell(CellIndex.indexByString('J10')).value,
+      IntCellValue(2),
+    );
+    expect(
+      obj_Sheet.cell(CellIndex.indexByString('J11')).value,
+      IntCellValue(2),
+    );
+    expect(
+      obj_Sheet.cell(CellIndex.indexByString('K10')).value,
+      IntCellValue(0),
+    );
+    expect(
+      obj_Sheet.cell(CellIndex.indexByString('K11')).value,
+      IntCellValue(5),
+    );
   });
   test('Month boundary, weekends, repeated shifts, missing checkout and same names', () {
     final list_Sessions = [

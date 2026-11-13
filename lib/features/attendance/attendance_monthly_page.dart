@@ -202,15 +202,56 @@ class _AttendanceMonthlyPageState extends State<AttendanceMonthlyPage> {
                                   ),
                                 ),
                                 if (Obj_Summary != null)
-                                  AppText(
-                                    AttendanceSummary.GetHours(
-                                      Obj_Summary.DailySeconds[int_Day] ?? 0,
+                                  for (final bool_Night in [false, true])
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 6),
+                                      child: Tooltip(
+                                        message: AppLanguage.GetText(
+                                          bool_Night
+                                              ? 'monthly.night'
+                                              : 'monthly.day',
+                                        ),
+                                        child: FittedBox(
+                                          fit: BoxFit.scaleDown,
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Icon(
+                                                bool_Night
+                                                    ? Icons.dark_mode
+                                                    : Icons.light_mode,
+                                                size: 22,
+                                                semanticLabel:
+                                                    AppLanguage.GetText(
+                                                      bool_Night
+                                                          ? 'monthly.night'
+                                                          : 'monthly.day',
+                                                    ),
+                                                color: bool_Night
+                                                    ? Colors.indigoAccent
+                                                    : Colors.orange.shade700,
+                                              ),
+                                              const SizedBox(width: 4),
+                                              AppText(
+                                                AttendanceSummary.GetHours(
+                                                  bool_Night
+                                                      ? Obj_Summary
+                                                                .DailyNightSeconds[int_Day] ??
+                                                            0
+                                                      : Obj_Summary.GetDaySeconds(
+                                                          int_Day,
+                                                        ),
+                                                ),
+                                                style: const TextStyle(
+                                                  fontSize: 17,
+                                                  fontWeight: FontWeight.bold,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
                                     ),
-                                    textAlign: TextAlign.center,
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
                               ],
                             ),
                     ),

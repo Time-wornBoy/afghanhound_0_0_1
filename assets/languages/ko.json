@@ -1,4 +1,6 @@
 {
+"monthly.day": "주간 (06:00~22:00)", "monthly.night": "야간 (22:00~06:00)", "monthly.day_short": "주", "monthly.night_short": "야", "monthly.shift": "주·야",
+
   "attendance.status_filter": "상태",
   "app.name": "딱근퇴",
   "app.tagline": "얼굴 한번, 출퇴근 딱.",
