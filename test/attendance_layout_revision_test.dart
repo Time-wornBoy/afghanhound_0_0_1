@@ -68,7 +68,7 @@ void main() {
           NightLabel: '21:30~07:15',
         ),
       ),
-    ).tables.values.single;
+    ).tables.values.first;
     expect(
       obj_Sheet.cell(CellIndex.indexByString('A10')).value,
       TextCellValue('직원'),

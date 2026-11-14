@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:excel/excel.dart';
 
 import 'attendance_summary.dart';
+import 'night_work_period.dart';
 import '../../common/app_language.dart';
 
 class AttendanceExcelRequest {
@@ -12,11 +13,13 @@ class AttendanceExcelRequest {
     this.Summaries, {
     this.LanguagePack = const {},
     this.NightLabel = '22:00~06:00',
+    this.Period = const NightWorkPeriod(),
   });
   final DateTime Month;
   final List<AttendanceSummary> Summaries;
   final Map<String, String> LanguagePack;
   final String NightLabel;
+  final NightWorkPeriod Period;
 }
 
 class AttendanceExcel {
@@ -25,7 +28,10 @@ class AttendanceExcel {
     {'year': Dt_Month.year, 'month': Dt_Month.month.toString().padLeft(2, '0')},
   );
 
-  // 앱의 월별 집계 스냅샷을 저장합니다. 시간은 반올림 전 숫자로 보존합니다.
+  static double GetDateNumber(DateTime Dt_Value) =>
+      Dt_Value.difference(DateTime.utc(1899, 12, 30)).inMilliseconds / 86400000;
+
+  // 근무 구간을 입력값으로 저장하고, 일별 시간과 월 합계는 Excel에서 계산합니다.
   static Uint8List GetBytes(AttendanceExcelRequest Obj_Request) {
     String GetText(
       String Str_Value, [
@@ -39,6 +45,9 @@ class AttendanceExcel {
     final str_Sheet = GetText('message.monthly_work_records');
     obj_Excel.rename('Sheet1', str_Sheet);
     final obj_Sheet = obj_Excel[str_Sheet];
+    final str_Detail = GetText('excel.work_intervals');
+    final obj_Detail = obj_Excel[str_Detail];
+    final str_DetailReference = "'${str_Detail.replaceAll("'", "''")}'";
     final dt_Month = DateTime.utc(
       Obj_Request.Month.year,
       Obj_Request.Month.month,
@@ -62,6 +71,135 @@ class AttendanceExcel {
       verticalAlign: VerticalAlign.Center,
       numberFormat: NumFormat.custom(formatCode: '0.00'),
     );
+    void SetDetail(String Str_Cell, CellValue Obj_Value, CellStyle Obj_Style) {
+      final obj_Cell = obj_Detail.cell(CellIndex.indexByString(Str_Cell));
+      obj_Cell.value = Obj_Value;
+      obj_Cell.cellStyle = Obj_Style;
+    }
+
+    final obj_DateStyle = obj_Number.copyWith(
+      numberFormat: NumFormat.custom(formatCode: 'yyyy-mm-dd'),
+    );
+    final obj_TimeStyle = obj_Number.copyWith(
+      numberFormat: NumFormat.custom(formatCode: 'yyyy-mm-dd hh:mm:ss'),
+    );
+    for (final obj_HeaderEntry in {
+      'A1': 'excel.person_number',
+      'B1': '이름',
+      'C1': 'excel.work_date',
+      'D1': 'excel.interval_start',
+      'E1': 'excel.interval_end',
+      'F1': 'excel.day_hours',
+      'G1': '야간근무시간',
+      'H1': '총 근무시간',
+      'J1': 'excel.night_start',
+      'K1': 'excel.night_end',
+    }.entries) {
+      SetDetail(
+        obj_HeaderEntry.key,
+        TextCellValue(GetText(obj_HeaderEntry.value)),
+        obj_Header,
+      );
+    }
+    final obj_ClockStyle = obj_Number.copyWith(
+      numberFormat: NumFormat.standard_20,
+    );
+    SetDetail(
+      'J2',
+      TimeCellValue(
+        hour: Obj_Request.Period.StartMinute ~/ 60,
+        minute: Obj_Request.Period.StartMinute % 60,
+      ),
+      obj_ClockStyle,
+    );
+    SetDetail(
+      'K2',
+      TimeCellValue(
+        hour: Obj_Request.Period.EndMinute ~/ 60,
+        minute: Obj_Request.Period.EndMinute % 60,
+      ),
+      obj_ClockStyle,
+    );
+    SetDetail(
+      'J4',
+      TextCellValue(GetText('excel.interval_help')),
+      CellStyle(textWrapping: TextWrapping.WrapText, fontFamily: '맑은 고딕'),
+    );
+    obj_Detail.merge(
+      CellIndex.indexByString('J4'),
+      CellIndex.indexByString('N8'),
+    );
+    for (int int_Column = 0; int_Column < 14; int_Column++) {
+      obj_Detail.setColumnWidth(
+        int_Column,
+        int_Column == 3 || int_Column == 4 ? 24 : 16,
+      );
+    }
+    obj_Detail.setRowHeight(0, 32);
+    int int_DetailRow = 2;
+    for (
+      int int_Person = 0;
+      int_Person < Obj_Request.Summaries.length;
+      int_Person++
+    ) {
+      final obj_Summary = Obj_Request.Summaries[int_Person];
+      for (final obj_Interval in obj_Summary.WorkIntervals) {
+        final int_Row = int_DetailRow++;
+        final dt_Start = obj_Interval.$1;
+        SetDetail('A$int_Row', IntCellValue(int_Person + 1), obj_Number);
+        SetDetail('B$int_Row', TextCellValue(obj_Summary.Name), obj_Number);
+        SetDetail(
+          'C$int_Row',
+          DateCellValue.fromDateTime(dt_Start),
+          obj_DateStyle,
+        );
+        SetDetail(
+          'D$int_Row',
+          DateTimeCellValue.fromDateTime(dt_Start),
+          obj_TimeStyle,
+        );
+        SetDetail(
+          'E$int_Row',
+          DateTimeCellValue.fromDateTime(obj_Interval.$2),
+          obj_TimeStyle,
+        );
+        final str_Left = 'MAX(D$int_Row,C$int_Row)';
+        final str_Right = 'MIN(E$int_Row,C$int_Row+1)';
+        String GetOverlap(String Str_Start, String Str_End) =>
+            'MAX(0,MIN($str_Right,$Str_End)-MAX($str_Left,$Str_Start))';
+        final str_SameDay = GetOverlap('C$int_Row+\$J\$2', 'C$int_Row+\$K\$2');
+        final str_Early = GetOverlap('C$int_Row', 'C$int_Row+\$K\$2');
+        final str_Late = GetOverlap('C$int_Row+\$J\$2', 'C$int_Row+1');
+        SetDetail(
+          'H$int_Row',
+          FormulaCellValue(
+            'IF(COUNT(D$int_Row:E$int_Row)<2,0,MAX(0,ROUND(($str_Right-$str_Left)*86400,0))/3600)',
+          ),
+          obj_Number,
+        );
+        SetDetail(
+          'G$int_Row',
+          FormulaCellValue(
+            'IF(COUNT(D$int_Row:E$int_Row)<2,0,ROUND(IF(\$J\$2<\$K\$2,$str_SameDay,$str_Early+$str_Late)*86400,0)/3600)',
+          ),
+          obj_Number,
+        );
+        SetDetail(
+          'F$int_Row',
+          FormulaCellValue('H$int_Row-G$int_Row'),
+          obj_Number,
+        );
+      }
+    }
+    final int_DetailEnd = int_DetailRow > 2 ? int_DetailRow - 1 : 2;
+    String GetDailyFormula(int Int_Person, int Int_Day, int Int_Shift) {
+      final str_Column = Int_Shift == 0 ? 'F' : 'G';
+      final int_Date = GetDateNumber(
+        DateTime.utc(dt_Month.year, dt_Month.month, Int_Day),
+      ).toInt();
+      return 'SUMIFS($str_DetailReference!\$$str_Column\$2:\$$str_Column\$$int_DetailEnd,$str_DetailReference!\$A\$2:\$A\$$int_DetailEnd,$Int_Person,$str_DetailReference!\$C\$2:\$C\$$int_DetailEnd,$int_Date)';
+    }
+
     int GetColumn(int Int_Column) => Int_Column == 0
         ? 0
         : Int_Column == 18
@@ -197,7 +335,19 @@ class AttendanceExcel {
       }
     }
     var int_Start = 6 + int_Rows;
+    int int_Person = 0;
     for (final obj_Summary in Obj_Request.Summaries) {
+      int_Person++;
+      final int_FirstRow = int_Start + 1;
+      final int_LastRow = int_Start + int_Rows * 2;
+      final list_NightRanges = [
+        for (int int_Row = 0; int_Row < int_Rows; int_Row++)
+          'C${int_FirstRow + int_Row * 2 + 1}:P${int_FirstRow + int_Row * 2 + 1}',
+      ];
+      final list_DayCounts = [
+        for (int int_Row = 0; int_Row < int_Rows; int_Row++)
+          'SUMPRODUCT(--((C${int_FirstRow + int_Row * 2}:P${int_FirstRow + int_Row * 2}+C${int_FirstRow + int_Row * 2 + 1}:P${int_FirstRow + int_Row * 2 + 1})>0))',
+      ];
       final obj_Style = obj_Number.copyWith(
         backgroundColorHexVal: ExcelColor.fromHexString(
           int_Start.isEven ? '#F3F6F8' : '#FFFFFF',
@@ -222,7 +372,7 @@ class AttendanceExcel {
         15,
         int_Start + int_Rows * 2 - 1,
         15,
-        IntCellValue(obj_Summary.WorkDays),
+        FormulaCellValue(list_DayCounts.join('+')),
         obj_Style,
       );
       SetMerged(
@@ -230,7 +380,7 @@ class AttendanceExcel {
         16,
         int_Start + int_Rows * 2 - 1,
         16,
-        DoubleCellValue(obj_Summary.TotalSeconds / 3600),
+        FormulaCellValue('SUM(C$int_FirstRow:P$int_LastRow)'),
         obj_Style,
       );
       SetMerged(
@@ -238,7 +388,7 @@ class AttendanceExcel {
         17,
         int_Start + int_Rows * 2 - 1,
         17,
-        DoubleCellValue(obj_Summary.NightSeconds / 3600),
+        FormulaCellValue('SUM(${list_NightRanges.join(',')})'),
         obj_Style,
       );
       for (int int_Row = 0; int_Row < int_Rows; int_Row++) {
@@ -261,11 +411,8 @@ class AttendanceExcel {
               int_OutputRow,
               1 + int_Column,
               int_Day > 0 && int_Day <= int_Days
-                  ? DoubleCellValue(
-                      (int_Shift == 0
-                              ? obj_Summary.GetDaySeconds(int_Day)
-                              : obj_Summary.DailyNightSeconds[int_Day] ?? 0) /
-                          3600,
+                  ? FormulaCellValue(
+                      GetDailyFormula(int_Person, int_Day, int_Shift),
                     )
                   : null,
               GetDayStyle(obj_Style, int_Column),

@@ -334,5 +334,14 @@
   "attendance.no_reason": "No reason recorded",
   "attendance.reason_hint": "Enter why the time was changed.",
   "attendance.reason_line": "{mode} · {kind}: {reason}",
-  "attendance.entered_at": "Entered at: {time}"
+  "attendance.entered_at": "Entered at: {time}",
+  "excel.work_intervals": "Work intervals",
+  "excel.person_number": "Employee number",
+  "excel.work_date": "Work date",
+  "excel.interval_start": "Interval start",
+  "excel.interval_end": "Interval end",
+  "excel.day_hours": "Day hours",
+  "excel.night_start": "Night start",
+  "excel.night_end": "Night end",
+  "excel.interval_help": "Intervals are split at midnight and month boundaries in Korea time. Editing start/end recalculates hours within the work date and monthly totals. When moving dates, also change the work date; split overnight work into daily rows. Change night hours in J2 and K2."
 }

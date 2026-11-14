@@ -8,6 +8,8 @@ class AttendanceSummary {
   final String Name;
   final Map<int, int> DailySeconds = {};
   final Map<int, int> DailyNightSeconds = {};
+  // KST 자정과 월 경계로 나눈 실제 근무 구간을 Excel 수식의 입력으로 보존합니다.
+  final List<(DateTime, DateTime)> WorkIntervals = [];
   int GetDaySeconds(int Int_Day) =>
       (DailySeconds[Int_Day] ?? 0) - (DailyNightSeconds[Int_Day] ?? 0);
   int NightSeconds = 0;
@@ -61,6 +63,7 @@ class AttendanceSummary {
         final dt_Stop = dt_To.isBefore(dt_Next) ? dt_To : dt_Next;
         final int_Seconds = dt_Stop.difference(dt_From).inSeconds;
         if (int_Seconds > 0) {
+          obj_Summary.WorkIntervals.add((dt_From, dt_Stop));
           obj_Summary.DailySeconds.update(
             dt_Day.day,
             (int_Value) => int_Value + int_Seconds,

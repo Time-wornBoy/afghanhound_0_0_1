@@ -76,6 +76,7 @@ class _AttendanceMonthlyPageState extends State<AttendanceMonthlyPage> {
       list_Summaries,
       LanguagePack: AppLanguage.GetPack(),
       NightLabel: _obj_Period.Label,
+      Period: _obj_Period,
     );
     final obj_Box = context.findRenderObject() as RenderBox?;
     final obj_Origin = obj_Box == null

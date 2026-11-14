@@ -1,6 +1,15 @@
 // Existing domain messages mapped to stable localization keys.
 // ignore_for_file: constant_identifier_names
 const Map<String, String> LegacyLanguageKeys = {
+  '근무 구간': 'excel.work_intervals',
+  '직원 번호': 'excel.person_number',
+  '근무일': 'excel.work_date',
+  '구간 시작': 'excel.interval_start',
+  '구간 종료': 'excel.interval_end',
+  '주간근무시간': 'excel.day_hours',
+  '야간 시작': 'excel.night_start',
+  '야간 종료': 'excel.night_end',
+  '근무 구간은 자정과 월 경계로 나뉩니다. 날짜별로 시작·종료 시각을 수정하세요.': 'excel.interval_help',
   '언어': 'language.title',
   '언어 설정을 저장하지 못했습니다. 다시 시도해 주세요.':
       'message.could_not_save_the_language_please_try',

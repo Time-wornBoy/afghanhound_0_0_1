@@ -334,5 +334,14 @@
   "attendance.no_reason": "사유 미기록",
   "attendance.reason_hint": "시간을 수정한 이유를 입력해 주세요.",
   "attendance.reason_line": "{mode} · {kind}: {reason}",
-  "attendance.entered_at": "등록 시각: {time}"
+  "attendance.entered_at": "등록 시각: {time}",
+  "excel.work_intervals": "근무 구간",
+  "excel.person_number": "직원 번호",
+  "excel.work_date": "근무일",
+  "excel.interval_start": "구간 시작",
+  "excel.interval_end": "구간 종료",
+  "excel.day_hours": "주간근무시간",
+  "excel.night_start": "야간 시작",
+  "excel.night_end": "야간 종료",
+  "excel.interval_help": "한국 시간 기준으로 자정과 월 경계에서 나눈 근무 구간입니다. 시작·종료 시각을 수정하면 해당 근무일 안의 시간과 월별 합계가 다시 계산됩니다. 날짜를 옮길 때는 근무일도 함께 수정하고, 자정을 넘는 근무는 날짜별로 나누세요. 야간 시간대는 J2와 K2에서 변경합니다."
 }

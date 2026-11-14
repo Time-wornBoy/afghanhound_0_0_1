@@ -30,6 +30,21 @@ void main() {
   SetDatabaseTests();
   setUp(() => FlutterSecureStorage.setMockInitialValues({}));
 
+  test('Attendance-only users do not prevent loading enrolled faces', () async {
+    final obj_Store = FaceProfileStore();
+    await obj_Store.SetProfiles([GetProfile('A')]);
+    final obj_Database = await FaceDatabase().GetDatabase();
+    await obj_Database.insert('Users', {
+      'UserKey': 'attendance-only',
+      'Name': '기록 직원',
+    });
+    expect(
+      (await obj_Store.GetProfiles()).map((obj_Profile) => obj_Profile.UserID),
+      ['A'],
+    );
+    expect((await obj_Database.query('Users')).length, 2);
+  });
+
   test('Three-model sparse samples survive database close and reopen with independent same-name users', () async {
     await FaceProfileStore().SetProfiles([GetProfile('A'), GetProfile('B')]);
     final obj_Database = await FaceDatabase().GetDatabase();

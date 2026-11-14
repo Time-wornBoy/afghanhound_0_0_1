@@ -291,7 +291,9 @@ class FaceDatabase {
   ) async {
     final list_Users = await Obj_Database.rawQuery('''
       SELECT u.UserKey, u.Name, COALESCE(s.IsActive, 1) AS IsActive
-      FROM Users u LEFT JOIN UserStatus s ON s.UserKey = u.UserKey ORDER BY u.rowid
+      FROM Users u LEFT JOIN UserStatus s ON s.UserKey = u.UserKey
+      WHERE EXISTS (SELECT 1 FROM FaceSamples f WHERE f.UserKey = u.UserKey)
+      ORDER BY u.rowid
     ''');
     final list_Rows = await Obj_Database.rawQuery('''
       SELECT s.UserKey, s.Position, e.ModelID, e.VectorJSON,
