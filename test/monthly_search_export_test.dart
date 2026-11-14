@@ -112,7 +112,8 @@ void main() {
           await obj_State.SetExport(false);
         });
         await obj_Tester.pumpAndSettle();
-        final obj_Sheet = Excel.decodeBytes(obj_Picker.Bytes!)['월 근무내역'];
+        final obj_Excel = Excel.decodeBytes(obj_Picker.Bytes!);
+        final obj_Sheet = obj_Excel['월 근무내역'];
         final list_Names = obj_Sheet.rows
             .expand((list_Row) => list_Row)
             .map((obj_Cell) => obj_Cell?.value)
@@ -127,9 +128,47 @@ void main() {
             '${list_Months[int_Index].month.toString().padLeft(2, '0')}월',
           ),
         );
+        final int_PersonRow = obj_Sheet.rows.indexWhere(
+          (list_Row) => list_Row.first?.value == TextCellValue('김태윤'),
+        );
+        expect(int_PersonRow, greaterThanOrEqualTo(0));
         expect(
-          obj_Sheet.cell(CellIndex.indexByString('R10')).value,
-          IntCellValue(int_Index == 0 ? 8 : 2),
+          obj_Sheet
+              .cell(
+                CellIndex.indexByColumnRow(
+                  columnIndex: 17,
+                  rowIndex: int_PersonRow,
+                ),
+              )
+              .value,
+          isA<FormulaCellValue>(),
+        );
+        // 합계 수식에 공급되는 근무 구간도 선택한 직원과 월에 일치해야 합니다.
+        final obj_Detail = obj_Excel['근무 구간'];
+        expect(
+          obj_Detail.cell(CellIndex.indexByString('B2')).value,
+          TextCellValue('김태윤'),
+        );
+        expect(obj_Detail.cell(CellIndex.indexByString('B3')).value, isNull);
+        expect(
+          obj_Detail.cell(CellIndex.indexByString('D2')).value,
+          DateTimeCellValue(
+            year: list_Months[int_Index].year,
+            month: list_Months[int_Index].month,
+            day: 1,
+            hour: 9,
+            minute: 0,
+          ),
+        );
+        expect(
+          obj_Detail.cell(CellIndex.indexByString('E2')).value,
+          DateTimeCellValue(
+            year: list_Months[int_Index].year,
+            month: list_Months[int_Index].month,
+            day: 1,
+            hour: int_Index == 0 ? 17 : 11,
+            minute: 0,
+          ),
         );
       }
       await obj_Tester.enterText(find.byType(TextField), '없는 직원');

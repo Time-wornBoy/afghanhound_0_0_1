@@ -1,5 +1,6 @@
 // ignore_for_file: non_constant_identifier_names
-import 'attendance_store.dart';
+import 'attendance_record.dart';
+import 'attendance_time.dart';
 import 'night_work_period.dart';
 
 class AttendanceSummary {
@@ -19,8 +20,7 @@ class AttendanceSummary {
     (int_Total, int_Value) => int_Total + int_Value,
   );
 
-  static DateTime GetKST(DateTime Dt_Time) =>
-      Dt_Time.toUtc().add(const Duration(hours: 9));
+  static DateTime GetKST(DateTime Dt_Time) => AttendanceTime.GetKST(Dt_Time);
   static List<DateTime> GetMonths(DateTime Dt_Now) {
     final dt_KST = GetKST(Dt_Now);
     return List.generate(
@@ -106,16 +106,12 @@ class AttendanceFilter {
     DateTime Dt_End,
   ) {
     // 날짜는 KST 달력 날짜입니다. 종료 날짜는 포함하지 않습니다.
-    final dt_StartUTC = DateTime.utc(
-      Dt_Start.year,
-      Dt_Start.month,
-      Dt_Start.day,
-    ).subtract(const Duration(hours: 9));
-    final dt_EndUTC = DateTime.utc(
-      Dt_End.year,
-      Dt_End.month,
-      Dt_End.day,
-    ).subtract(const Duration(hours: 9));
+    final dt_StartUTC = AttendanceTime.ConvertUTC(
+      DateTime.utc(Dt_Start.year, Dt_Start.month, Dt_Start.day),
+    );
+    final dt_EndUTC = AttendanceTime.ConvertUTC(
+      DateTime.utc(Dt_End.year, Dt_End.month, Dt_End.day),
+    );
     return List_Sessions.where((obj_Session) {
       final dt_From = obj_Session.First.CapturedAtUTC.toUtc();
       final dt_To = obj_Session.CheckOut?.CapturedAtUTC.toUtc();

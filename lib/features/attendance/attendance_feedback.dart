@@ -1,5 +1,5 @@
 // ignore_for_file: non_constant_identifier_names, constant_identifier_names
-import 'attendance_store.dart';
+import 'attendance_record.dart';
 
 /// 저장 성공 후에는 다음 인식보다 완료 안내를 우선합니다.
 class AttendanceFeedback {

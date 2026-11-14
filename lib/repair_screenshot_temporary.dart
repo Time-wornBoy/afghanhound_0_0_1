@@ -33,8 +33,9 @@ Future<void> main() async {
     where: 'UserKey NOT IN ($str_Placeholders)',
     whereArgs: list_IDs,
   );
-  if (jsonEncode(list_Before) != jsonEncode(list_After))
+  if (jsonEncode(list_Before) != jsonEncode(list_After)) {
     throw StateError('Existing attendance changed');
+  }
   final list_Profiles = await FaceDatabase.GetProfiles(obj_Database);
   final list_Records = await obj_Database.rawQuery(
     'SELECT COUNT(*) AS Records, SUM(CASE WHEN ManualReason IS NOT NULL THEN 1 ELSE 0 END) AS Reasons FROM AttendanceRecords WHERE UserKey IN ($str_Placeholders)',

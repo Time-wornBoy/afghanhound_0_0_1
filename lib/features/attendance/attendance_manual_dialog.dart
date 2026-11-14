@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../common/app_language.dart';
 import '../../common/app_time_button.dart';
 import 'attendance_store.dart';
+import 'attendance_time_picker.dart';
 
 class AttendanceManualDialog extends StatefulWidget {
   const AttendanceManualDialog({
@@ -45,28 +46,11 @@ class _AttendanceManualDialogState extends State<AttendanceManualDialog> {
   }
 
   Future<void> ShowTime(bool Bool_CheckIn) async {
-    final dt_Current = (Bool_CheckIn ? _dt_CheckIn : _dt_CheckOut).toUtc().add(
-      const Duration(hours: 9),
+    final dt_Selected = await AttendanceTimePicker.ShowTime(
+      context,
+      Bool_CheckIn ? _dt_CheckIn : _dt_CheckOut,
     );
-    final dt_Date = await showDatePicker(
-      context: context,
-      initialDate: dt_Current,
-      firstDate: DateTime(1900),
-      lastDate: DateTime(2200),
-    );
-    if (!mounted || dt_Date == null) return;
-    final obj_Time = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay(hour: dt_Current.hour, minute: dt_Current.minute),
-    );
-    if (!mounted || obj_Time == null) return;
-    final dt_Selected = DateTime.utc(
-      dt_Date.year,
-      dt_Date.month,
-      dt_Date.day,
-      obj_Time.hour,
-      obj_Time.minute,
-    ).subtract(const Duration(hours: 9));
+    if (!mounted || dt_Selected == null) return;
     setState(() {
       if (Bool_CheckIn) {
         _dt_CheckIn = dt_Selected;

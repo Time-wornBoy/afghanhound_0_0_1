@@ -2,51 +2,10 @@
 import '../face_recognition/face_database.dart';
 import '../face_recognition/face_consensus.dart';
 
-enum AttendanceMode {
-  checkIn('출근'),
-  checkOut('퇴근');
+import 'attendance_record.dart';
+import 'attendance_time.dart';
 
-  const AttendanceMode(this.Label);
-  final String Label;
-}
-
-class AttendanceRecord {
-  const AttendanceRecord({
-    this.RecordID = 0,
-    this.UserID = '',
-    required this.Name,
-    required this.Mode,
-    required this.CapturedAtUTC,
-    this.OriginalAtUTC,
-    this.LatestEditID = 0,
-    this.ManualReason,
-    this.EditReason,
-    this.EnteredAtUTC,
-    this.PairingOrder = 0,
-  });
-  final int RecordID;
-  final String UserID;
-  final String Name;
-  final AttendanceMode Mode;
-  final DateTime CapturedAtUTC;
-  final DateTime? OriginalAtUTC;
-  final int LatestEditID;
-  final String? ManualReason;
-  final String? EditReason;
-  final DateTime? EnteredAtUTC;
-  final int PairingOrder;
-  bool get IsManual => ManualReason != null;
-  bool get IsEdited => LatestEditID != 0;
-  String get OriginalDisplayTime =>
-      GetDisplayTime(OriginalAtUTC ?? CapturedAtUTC);
-  // 단말 시간대와 무관하게 한국 시간을 표시합니다.
-  String get DisplayTime => GetDisplayTime(CapturedAtUTC);
-  static String GetDisplayTime(DateTime Dt_Time) => Dt_Time.toUtc()
-      .add(const Duration(hours: 9))
-      .toIso8601String()
-      .substring(0, 19)
-      .replaceFirst('T', ' ');
-}
+export 'attendance_record.dart';
 
 class AttendanceStore {
   final FaceDatabase _obj_Database = FaceDatabase();
@@ -96,10 +55,8 @@ class AttendanceStore {
     });
   }
 
-  static String GetWorkDate(DateTime Dt_Captured) => Dt_Captured.toUtc()
-      .add(const Duration(hours: 9))
-      .toIso8601String()
-      .substring(0, 10);
+  static String GetWorkDate(DateTime Dt_Captured) =>
+      AttendanceTime.GetKST(Dt_Captured).toIso8601String().substring(0, 10);
 
   Future<bool> SetAttendance(
     FaceConsensus Obj_Match,
@@ -493,12 +450,4 @@ class AttendanceStore {
       }
     });
   }
-}
-
-class AttendanceSession {
-  const AttendanceSession({this.CheckIn, this.CheckOut});
-  final AttendanceRecord? CheckIn;
-  final AttendanceRecord? CheckOut;
-  AttendanceRecord get First => CheckIn ?? CheckOut!;
-  String get Status => CheckOut == null ? '근무중' : '퇴근';
 }
