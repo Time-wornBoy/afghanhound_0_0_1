@@ -23,7 +23,7 @@ void main() {
       );
       expect(
         obj_Directory.path,
-        contains('com.example.afghanhound_0_0_1.securitytest'),
+        contains('com.application.ddakgeuntwae.securitytest'),
       );
       await plain.databaseFactory.setDatabasesPath(obj_Directory.path);
       await cipher.databaseFactory.setDatabasesPath(obj_Directory.path);
@@ -32,8 +32,43 @@ void main() {
         obj_Directory.path,
         'afghanhound.encrypted.db',
       );
-      FaceDatabase.TestFactory = plain.databaseFactory;
-      final obj_Source = await FaceDatabase().GetDatabase();
+      // Create the migration source explicitly. Production release builds must
+      // continue rejecting FaceDatabase.TestFactory and using encrypted storage.
+      final obj_Source = await plain.openDatabase(
+        str_Legacy,
+        version: 10,
+        onConfigure: (obj_Database) =>
+            obj_Database.execute('PRAGMA foreign_keys = ON'),
+        onCreate: (obj_Database, int_Version) async {
+          await obj_Database.execute('''CREATE TABLE Users (
+            UserKey TEXT PRIMARY KEY NOT NULL,
+            Name TEXT NOT NULL CHECK(length(trim(Name)) BETWEEN 1 AND 80)
+          )''');
+          await obj_Database.execute('''CREATE TABLE FaceSamples (
+            SampleKey INTEGER PRIMARY KEY AUTOINCREMENT,
+            UserKey TEXT NOT NULL REFERENCES Users(UserKey) ON DELETE CASCADE,
+            Position INTEGER NOT NULL CHECK(Position BETWEEN 0 AND 4),
+            UNIQUE(UserKey, Position)
+          )''');
+          await obj_Database.execute('''CREATE TABLE FaceEmbeddings (
+            SampleKey INTEGER NOT NULL REFERENCES FaceSamples(SampleKey) ON DELETE CASCADE,
+            ModelID TEXT NOT NULL,
+            VectorJSON TEXT NOT NULL,
+            PRIMARY KEY(SampleKey, ModelID)
+          )''');
+          await obj_Database.execute(
+            'CREATE TABLE AppMetadata (Key TEXT PRIMARY KEY, Value TEXT NOT NULL)',
+          );
+          await FaceDatabase.SetAttendanceSchema(obj_Database);
+          await FaceDatabase.SetAttendanceEditSchema(obj_Database);
+          await FaceDatabase.SetSampleUsageSchema(obj_Database);
+          await FaceDatabase.SetManualAttendanceSchema(obj_Database);
+          await FaceDatabase.SetUserStatusSchema(obj_Database);
+          await FaceDatabase.SetConsentSchema(obj_Database);
+          await FaceDatabase.SetEmployeeConsentSchema(obj_Database);
+          await FaceDatabase.SetEditReasonSchema(obj_Database);
+        },
+      );
       await obj_Source.insert('Users', {
         'UserKey': 'test-person',
         'Name': '암호화 검증 이름',
@@ -96,12 +131,11 @@ void main() {
         dic_Expected[str_Table] = await obj_Source.query(str_Table);
       }
       await obj_Source.close();
-      FaceDatabase.TestFactory = null;
       final list_Original = await File(str_Legacy).readAsBytes();
       // An interrupted export must be safely retried from the untouched source.
       await File('$str_Encrypted.migrating').writeAsString('incomplete export');
       final obj_Encrypted = await FaceDatabase().GetDatabase();
-      expect(await obj_Encrypted.getVersion(), 9);
+      expect(await obj_Encrypted.getVersion(), 10);
       for (final str_Table in list_Tables) {
         expect(
           await obj_Encrypted.query(str_Table),

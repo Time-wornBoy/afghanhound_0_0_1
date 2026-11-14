@@ -39,7 +39,7 @@ release 빌드는 필수 설정이나 키 파일이 없으면 실패합니다. d
 
 일반 자동 테스트는 `flutter test`, 분석은 `dart analyze lib test integration_test`로 실행합니다. 기존 SQLite 스키마 테스트는 테스트 전용 FFI 팩토리를 주입합니다. 이 테스트만으로 SQLCipher 동작을 확인했다고 판단하지 않습니다.
 
-실제 DB 보안 테스트는 `integration_test/database_security_test.dart`입니다. 반드시 Gradle 속성 `securityTest=true`로 `.securitytest` 앱 ID를 사용합니다. 설치 전에 APK manifest의 실제 앱 ID가 `com.example.afghanhound_0_0_1.securitytest`인지 확인합니다. 원래 앱에 테스트 APK를 설치하지 않습니다. 테스트는 임시 데이터로 기존 기록 보존, 암호화 파일 헤더, 잘못된 키·키 없는 열기 거부, 전환 중단 재시도와 키 유실 시 원본 보존을 확인합니다.
+실제 DB 보안 테스트는 `integration_test/database_security_test.dart`입니다. 반드시 Gradle 속성 `securityTest=true`로 `.securitytest` 앱 ID를 사용합니다. 설치 전에 APK manifest의 실제 앱 ID가 `com.application.ddakgeuntwae.securitytest`인지 확인합니다. 원래 앱에 테스트 APK를 설치하지 않습니다. 테스트는 임시 데이터로 기존 기록 보존, 암호화 파일 헤더, 잘못된 키·키 없는 열기 거부, 전환 중단 재시도와 키 유실 시 원본 보존을 확인합니다.
 
 먼저 `flutter build apk --debug --no-pub -t integration_test/database_security_test.dart --target-platform android-arm64 --android-project-arg=securityTest=true`로 빌드합니다. `aapt dump badging`으로 앱 ID를 확인한 후 검증된 APK를 별도 이름으로 복사합니다. 이후 `flutter drive --no-pub --driver=test_driver/database_security_driver.dart --use-application-binary=<검증한 APK 경로> -d <기기 ID>`로 실행합니다. 환경변수만으로 분리 설정이 적용되었다고 가정하지 않습니다.
 

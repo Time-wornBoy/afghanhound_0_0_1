@@ -8,8 +8,15 @@ plugins {
 
 val releaseSigningFile = rootProject.file("key.properties")
 val securityTestBuild = project.findProperty("securityTest") == "true"
-check(!project.findProperty("target").toString().replace('\\', '/').endsWith("integration_test/database_security_test.dart") || securityTestBuild) {
-    "Database security tests require -PsecurityTest=true to protect the installed attendance app."
+val isolatedTestTargets = listOf(
+    "integration_test/database_security_test.dart",
+    "integration_test/face_model_test.dart",
+    "integration_test/release_validation_test.dart",
+)
+check(isolatedTestTargets.none {
+    project.findProperty("target").toString().replace('\\', '/').endsWith(it)
+} || securityTestBuild) {
+    "Native device tests require -PsecurityTest=true to protect the installed attendance app."
 }
 val releaseSigningProperties = Properties()
 if (releaseSigningFile.isFile) {
