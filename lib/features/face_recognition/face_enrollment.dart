@@ -8,7 +8,7 @@ class FaceEnrollment {
     : _int_HoldMilliseconds = FrameInterval.inMilliseconds * 2 > 600
           ? FrameInterval.inMilliseconds * 2
           : 600,
-      _int_MaxFrameGap = FrameInterval.inMilliseconds + 300;
+      _int_MaxFrameGap = FrameInterval.inMilliseconds * 2 + 300;
   final int _int_HoldMilliseconds;
   final int _int_MaxFrameGap;
   final List<Map<String, List<double>>> _list_Samples = [];

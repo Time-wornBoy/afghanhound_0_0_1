@@ -37,7 +37,7 @@ class FaceDetectionController extends ChangeNotifier {
        _func_ConfirmSample = OnConfirmSample,
        _func_RegistrationCompleted = OnRegistrationCompleted;
 
-  static const Duration DetectionInterval = Duration(seconds: 1);
+  static const Duration DetectionInterval = Duration(milliseconds: 500);
   final FaceDetectionService _obj_Service;
   final FaceRecognitionService _obj_Recognition;
   final AttendanceStore _obj_Attendance;
@@ -270,6 +270,7 @@ class FaceDetectionController extends ChangeNotifier {
     final CameraController? obj_Controller = _obj_Controller;
     if (obj_Controller == null ||
         _bool_Processing ||
+        (_obj_Registration != null && _bool_Recognizing) ||
         _obj_Feedback.ValidateHolding(_func_GetNow()) ||
         _obj_Confirmation != null ||
         _bool_Saving ||
@@ -422,6 +423,10 @@ class FaceDetectionController extends ChangeNotifier {
         return;
       }
       _dt_LastRecognition = _func_GetNow();
+      final bool bool_Registering = _obj_Registration != null;
+      if (bool_Registering) {
+        SetState(() => _str_RecognitionStatus = '촬영 처리 중입니다. 잠시 기다려 주세요.');
+      }
       final obj_Frame = FaceFrame(
         Bytes: Uint8List.fromList(Obj_Image.planes.single.bytes),
         Width: Obj_Image.width,
@@ -433,7 +438,9 @@ class FaceDetectionController extends ChangeNotifier {
           await _obj_Recognition.GetEmbeddings(
             Obj_Image,
             obj_Result,
-          ).timeout(const Duration(seconds: 10));
+          ).timeout(
+            Duration(seconds: bool_Registering ? (kDebugMode ? 60 : 30) : 10),
+          );
       if (!IsOpen ||
           !_bool_Active ||
           !_bool_Requested ||
@@ -537,6 +544,7 @@ class FaceDetectionController extends ChangeNotifier {
           Obj_Registration.UserID,
           Obj_Registration.Name,
         ),
+        Consent: Obj_Registration.Consent,
       );
     }
     if (!IsOpen) return;
@@ -604,6 +612,32 @@ class FaceDetectionController extends ChangeNotifier {
         _str_RecognitionStatus = '정면을 바라봐 주세요.';
       });
       return;
+    }
+    if (obj_Match.Decision == FaceDecision.confirm) {
+      final obj_Latest = await _obj_Attendance.GetLatest(
+        obj_Match.Profile!.UserID,
+      );
+      if (!IsOpen || int_Generation != _int_Generation) return;
+      final bool bool_CanRecord =
+          (obj_Latest == null
+              ? obj_Mode == AttendanceMode.checkIn
+              : obj_Latest.Mode != obj_Mode &&
+                    !obj_Latest.CapturedAtUTC.isAfter(dt_Captured));
+      if (!bool_CanRecord) {
+        SetState(() {
+          _obj_Confirmation = null;
+          _obj_Feedback.SetMatch(
+            obj_Match.Profile!.UserID,
+            obj_Match.Profile!.Name,
+            obj_Mode,
+            _func_GetNow(),
+            Bool_Created: false,
+            Obj_Latest: obj_Latest,
+          );
+          _str_RecognitionStatus = GetStatus();
+        });
+        return;
+      }
     }
     _obj_Feedback.Reset();
     SetState(() {

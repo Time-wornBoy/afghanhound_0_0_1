@@ -267,6 +267,8 @@ class _FaceDetectionPageState extends State<FaceDetectionPage>
                                 child: CustomPaint(
                                   painter: FaceDetectionPainter(
                                     _obj_Capture.Result!,
+                                    Bool_Completed:
+                                        _obj_Capture.Feedback.SuccessMode != null,
                                   ),
                                 ),
                               ),

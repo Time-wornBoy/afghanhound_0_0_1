@@ -13,11 +13,13 @@ class EmployeeConsentPage extends StatefulWidget {
     required this.Name,
     this.Store,
     this.OnAccepted,
+    this.OnPrepared,
   });
   final String UserID;
   final String Name;
   final EmployeeConsentStore? Store;
   final ValueChanged<String>? OnAccepted;
+  final ValueChanged<EmployeeConsentDraft>? OnPrepared;
   @override
   State<EmployeeConsentPage> createState() => _EmployeeConsentPageState();
 }
@@ -73,6 +75,12 @@ class _EmployeeConsentPageState extends State<EmployeeConsentPage> {
     });
     try {
       final str_Name = _obj_Name.text.trim();
+      if (widget.OnPrepared != null) {
+        widget.OnPrepared!(
+          EmployeeConsentDraft(widget.UserID, str_Name, _str_Business),
+        );
+        return;
+      }
       await (widget.Store ?? EmployeeConsentStore()).SetAccepted(
         widget.UserID,
         str_Name,

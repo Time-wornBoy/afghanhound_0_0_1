@@ -22,9 +22,13 @@ class _FaceRegistrationDialogState extends State<FaceRegistrationDialog> {
     child: EmployeeConsentPage(
       UserID: _str_UserID,
       Name: '',
-      OnAccepted: (str_Name) => Navigator.pop(
+      OnPrepared: (obj_Consent) => Navigator.pop(
         Obj_Context,
-        FaceRegistrationRequest(_str_UserID, str_Name),
+        FaceRegistrationRequest(
+          _str_UserID,
+          obj_Consent.Name,
+          Consent: obj_Consent,
+        ),
       ),
     ),
   );

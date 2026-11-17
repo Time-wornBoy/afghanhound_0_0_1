@@ -266,8 +266,16 @@ class FaceRecognitionService {
     return FaceMatcher.ConvertNormalized(list_Output.first);
   }
 
-  Future<void> SetProfile(FaceProfile Obj_Profile) async {
-    await EmployeeConsentStore().ValidateAccepted(Obj_Profile.UserID);
+  Future<void> SetProfile(
+    FaceProfile Obj_Profile, {
+    EmployeeConsentDraft? Consent,
+  }) async {
+    if (Consent == null) {
+      await EmployeeConsentStore().ValidateAccepted(Obj_Profile.UserID);
+    } else if (Consent.UserID != Obj_Profile.UserID ||
+        Consent.Name != Obj_Profile.Name) {
+      throw StateError('Consent does not match the registered employee');
+    }
     final list_Consented = await GetRecognitionProfiles(IncludeInactive: true);
     if (_bool_Writing || _bool_Closed || _obj_Interpreter == null) {
       throw StateError('저장할 준비가 되지 않았습니다.');
@@ -285,7 +293,7 @@ class FaceRecognitionService {
     _bool_Writing = true;
     try {
       final List<FaceProfile> list_Updated = [..._list_Profiles, Obj_Profile];
-      await _obj_Store.SetProfiles(list_Updated);
+      await _obj_Store.SetProfiles(list_Updated, Consent: Consent);
       _list_Profiles = list_Updated;
     } finally {
       _bool_Writing = false;

@@ -43,20 +43,23 @@ void main() {
       expect(obj_Tester.takeException(), isNull);
     });
   }
-  test('One-second detection cadence completes after three stable frames', () {
+  test('Half-second detection cadence completes after three stable frames', () {
     final obj_Enrollment = FaceEnrollment(
-      FrameInterval: const Duration(seconds: 1),
+      FrameInterval: const Duration(milliseconds: 500),
     );
     final dt_Start = DateTime(2026);
-    expect(obj_Enrollment.RemainingSeconds, 2);
+    expect(obj_Enrollment.RemainingSeconds, 1);
     expect(obj_Enrollment.ValidatePose(0, dt_Start), isFalse);
     expect(
-      obj_Enrollment.ValidatePose(0, dt_Start.add(const Duration(seconds: 1))),
+      obj_Enrollment.ValidatePose(
+        0,
+        dt_Start.add(const Duration(milliseconds: 500)),
+      ),
       isFalse,
     );
-    expect(obj_Enrollment.RemainingSeconds, 1);
+    expect(obj_Enrollment.RemainingSeconds, 0.5);
     expect(
-      obj_Enrollment.ValidatePose(0, dt_Start.add(const Duration(seconds: 2))),
+      obj_Enrollment.ValidatePose(0, dt_Start.add(const Duration(seconds: 1))),
       isTrue,
     );
     obj_Enrollment.ResetStability();
@@ -67,6 +70,27 @@ void main() {
     );
     expect(obj_Enrollment.Progress, 0);
   });
+  test('Delayed detection frames still complete the pose hold', () {
+    final obj_Enrollment = FaceEnrollment(
+      FrameInterval: const Duration(milliseconds: 500),
+    );
+    final dt_Start = DateTime(2026);
+    expect(obj_Enrollment.ValidatePose(0, dt_Start), isFalse);
+    expect(
+      obj_Enrollment.ValidatePose(0, dt_Start.add(const Duration(milliseconds: 900))),
+      isFalse,
+    );
+    expect(
+      obj_Enrollment.ValidatePose(0, dt_Start.add(const Duration(milliseconds: 1800))),
+      isTrue,
+    );
+    expect(
+      obj_Enrollment.ValidatePose(0, dt_Start.add(const Duration(seconds: 4))),
+      isFalse,
+    );
+    expect(obj_Enrollment.Progress, 0);
+  });
+
   test('Brief drift pauses elapsed time; sustained drift resets it', () {
     final obj_Enrollment = FaceEnrollment();
     final dt_Start = DateTime(2026);

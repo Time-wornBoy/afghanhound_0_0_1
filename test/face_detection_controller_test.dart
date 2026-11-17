@@ -20,6 +20,7 @@ import 'package:afghanhound_0_0_1/features/face_recognition/face_model.dart';
 import 'package:afghanhound_0_0_1/features/face_recognition/face_profile.dart';
 import 'package:afghanhound_0_0_1/features/face_recognition/face_recognition_service.dart';
 import 'package:afghanhound_0_0_1/features/face_recognition/face_registration_request.dart';
+import 'package:afghanhound_0_0_1/features/face_recognition/employee_consent.dart';
 
 const obj_FrontCamera = CameraDescription(
   name: 'front',
@@ -193,7 +194,7 @@ class TestCaptureRecognition extends FaceRecognitionService {
   }
 
   @override
-  Future<void> SetProfile(FaceProfile Obj_Profile) async =>
+  Future<void> SetProfile(FaceProfile Obj_Profile, {EmployeeConsentDraft? Consent}) async =>
       _obj_SavedProfile = Obj_Profile;
   @override
   Future<void> SetSample(
@@ -365,7 +366,10 @@ void main() {
       await obj_Fixture.Process();
       await obj_Fixture.Process();
       expect(obj_Fixture.Detection._int_Calls, 1);
-      obj_Fixture.Now = obj_Fixture.Now.add(const Duration(seconds: 1));
+      obj_Fixture.Now = obj_Fixture.Now.add(const Duration(milliseconds: 499));
+      await obj_Fixture.Process();
+      expect(obj_Fixture.Detection._int_Calls, 1);
+      obj_Fixture.Now = obj_Fixture.Now.add(const Duration(milliseconds: 1));
       await obj_Fixture.Process();
       expect(obj_Fixture.Detection._int_Calls, 2);
       expect(obj_Fixture.Recognition._int_Embeddings, 0);
@@ -463,7 +467,7 @@ void main() {
         obj_Fixture.Detection._dbl_Yaw = dbl_Yaw;
         for (int int_Frame = 0; int_Frame < 3; int_Frame++) {
           await obj_Fixture.Process();
-          obj_Fixture.Now = obj_Fixture.Now.add(const Duration(seconds: 1));
+          obj_Fixture.Now = obj_Fixture.Now.add(const Duration(milliseconds: 500));
         }
       }
       expect(obj_Fixture.Recognition._int_Embeddings, 3);
@@ -477,6 +481,74 @@ void main() {
       expect(obj_Fixture.Attendance._int_Saves, 0);
     },
   );
+
+  test('Pending enrollment inference pauses detection and advances on completion', () async {
+    final obj_Fixture = CaptureFixture();
+    addTearDown(obj_Fixture.Close);
+    obj_Fixture.Recognition._obj_EmbeddingGate =
+        Completer<Map<String, List<double>>>();
+    await obj_Fixture.Start();
+    obj_Fixture.Controller.SetRegistration(
+      const FaceRegistrationRequest('B', 'Test'),
+    );
+    for (int int_Frame = 0; int_Frame < 3; int_Frame++) {
+      await obj_Fixture.Process();
+      obj_Fixture.Now = obj_Fixture.Now.add(const Duration(milliseconds: 500));
+    }
+    expect(obj_Fixture.Recognition._int_Embeddings, 1);
+    expect(obj_Fixture.Controller.Enrollment!.Count, 0);
+    await obj_Fixture.Process();
+    expect(obj_Fixture.Detection._int_Calls, 3);
+    obj_Fixture.Recognition._obj_EmbeddingGate!.complete(GetTestEmbeddings());
+    await Future<void>.delayed(Duration.zero);
+    expect(obj_Fixture.Controller.Enrollment!.Count, 1);
+    expect(obj_Fixture.Controller.Enrollment!.Progress, 0);
+  });
+
+  for (final obj_Mode in AttendanceMode.values) {
+    for (final obj_LatestMode in <AttendanceMode?>[
+      null,
+      ...AttendanceMode.values,
+    ]) {
+      test('Identity confirmation for $obj_Mode after $obj_LatestMode', () async {
+        final obj_Fixture = CaptureFixture();
+        addTearDown(obj_Fixture.Close);
+        obj_Fixture.Recognition._dic_Embeddings = {
+          FaceModel.Mobile.ID: GetVector(FaceModel.Mobile),
+          FaceModel.Cava.ID: GetVector(FaceModel.Cava, 1),
+          FaceModel.SFace.ID: GetVector(FaceModel.SFace, 1),
+        };
+        if (obj_LatestMode != null) {
+          obj_Fixture.Attendance._obj_Latest = AttendanceRecord(
+            UserID: 'A',
+            Name: 'Test',
+            Mode: obj_LatestMode,
+            CapturedAtUTC: obj_Fixture.Now.subtract(const Duration(hours: 1)),
+          );
+        }
+        await obj_Fixture.Start();
+        obj_Fixture.Controller.SetMode(obj_Mode);
+        await obj_Fixture.Process();
+        final bool bool_Expected = obj_Mode == AttendanceMode.checkIn
+            ? obj_LatestMode != AttendanceMode.checkIn
+            : obj_LatestMode == AttendanceMode.checkIn;
+        expect(
+          obj_Fixture.Controller.Confirmation != null,
+          bool_Expected,
+        );
+        if (bool_Expected) {
+          await obj_Fixture.Controller.Confirmation!.Snapshot;
+        } else {
+          obj_Fixture.Now = obj_Fixture.Now.add(const Duration(seconds: 3));
+          await obj_Fixture.Process();
+          expect(obj_Fixture.Controller.Confirmation, isNull);
+          expect(obj_Fixture.Controller.Feedback.Title, isNotNull);
+        }
+        expect(obj_Fixture.Attendance._int_Saves, 0);
+        expect(obj_Fixture.Recognition._int_Confirmations, 0);
+      });
+    }
+  }
 
   test('One-model match freezes detection and confirms a sample without attendance', () async {
     final obj_Fixture = CaptureFixture();

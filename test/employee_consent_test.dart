@@ -17,6 +17,39 @@ void main() {
     FlutterSecureStorage.setMockInitialValues({});
     await AppLanguage.Initialize();
   });
+  test(
+    'Registration commits face and pending consent together or rolls both back',
+    () async {
+      final obj_Store = FaceProfileStore();
+      final obj_ConsentStore = EmployeeConsentStore();
+      final obj_Consent = EmployeeConsentDraft('pending', 'Test', 'Business');
+      final obj_Profile = FaceProfile(
+        UserID: 'pending',
+        Name: 'Test',
+        Embedding: List.generate(128, (int_Index) => int_Index == 0 ? 1 : 0),
+      );
+      expect(await obj_ConsentStore.GetRecords(), isEmpty);
+      await obj_Store.Initialize();
+      final obj_Database = await FaceDatabase().GetDatabase();
+      await obj_Database.execute(
+        "CREATE TRIGGER FailConsent BEFORE INSERT ON EmployeeConsents BEGIN SELECT RAISE(ABORT, 'test'); END",
+      );
+      await expectLater(
+        obj_Store.SetProfiles([obj_Profile], Consent: obj_Consent),
+        throwsA(anything),
+      );
+      expect(await obj_Store.GetProfiles(), isEmpty);
+      expect(await obj_Database.query('FaceEmbeddings'), isEmpty);
+      expect(await obj_ConsentStore.GetRecords(), isEmpty);
+      await obj_Database.execute('DROP TRIGGER FailConsent');
+      await obj_Store.SetProfiles([obj_Profile], Consent: obj_Consent);
+      expect((await obj_Store.GetProfiles()).single.UserID, 'pending');
+      expect(
+        (await obj_ConsentStore.GetRecords()).single,
+        containsPair('AcceptedAtUTC', obj_Consent.Record['AcceptedAtUTC']),
+      );
+    },
+  );
   test('Employee consent survives profile replacement; withdrawal atomically deletes biometrics but retains attendance', () async {
     final obj_Profiles = FaceProfileStore();
     final obj_Consent = EmployeeConsentStore();

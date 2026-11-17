@@ -1,15 +1,19 @@
 // ignore_for_file: non_constant_identifier_names
 import 'dart:math';
 
+import 'employee_consent.dart';
+
 class FaceRegistrationRequest {
   const FaceRegistrationRequest(
     this.UserID,
     this.Name, {
     this.IsAdditionalSample = false,
+    this.Consent,
   });
   final String UserID;
   final String Name;
   final bool IsAdditionalSample;
+  final EmployeeConsentDraft? Consent;
 
   // 이름과 무관한 128비트 난수 키를 생성하고 기존 키와 충돌을 확인합니다.
   static String GetUserKey(Set<String> Set_ExistingIDs) {

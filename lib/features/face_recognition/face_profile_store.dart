@@ -85,7 +85,18 @@ class FaceProfileStore {
     return list_Profiles;
   }
 
-  Future<void> SetProfiles(List<FaceProfile> List_Profiles) async {
+  Future<void> SetProfiles(
+    List<FaceProfile> List_Profiles, {
+    EmployeeConsentDraft? Consent,
+  }) async {
+    if (Consent != null &&
+        !List_Profiles.any(
+          (obj_Profile) =>
+              obj_Profile.UserID == Consent.UserID &&
+              obj_Profile.Name == Consent.Name,
+        )) {
+      throw StateError('Consent does not match the registered employee');
+    }
     final String str_JSON = jsonEncode({
       'version': 3,
       'model': str_ModelVersion,
@@ -94,10 +105,11 @@ class FaceProfileStore {
     ConvertProfiles(str_JSON);
     await Initialize();
     final obj_Database = await _obj_Database.GetDatabase();
-    await obj_Database.transaction(
-      (obj_Transaction) =>
-          FaceDatabase.SetProfiles(obj_Transaction, List_Profiles),
-    );
+    await obj_Database.transaction((obj_Transaction) async {
+      await FaceDatabase.SetProfiles(obj_Transaction, List_Profiles);
+      if (Consent != null)
+        await EmployeeConsentStore.SetDraft(obj_Transaction, Consent);
+    });
   }
 
   Future<void> SetProfileActive(String Str_UserID, bool bool_Active) async {
