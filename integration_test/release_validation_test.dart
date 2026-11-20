@@ -11,6 +11,7 @@ import 'package:integration_test/integration_test.dart';
 
 import 'database_security_test.dart' as database_tests;
 import 'face_model_test.dart' as model_tests;
+import 'stability_device_test.dart' as stability_tests;
 
 void main() {
   final obj_Binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -66,4 +67,8 @@ void main() {
       await obj_Detection.Close();
     }
   });
+
+  if (const bool.fromEnvironment('STABILITY_VALIDATION')) {
+    stability_tests.main();
+  }
 }

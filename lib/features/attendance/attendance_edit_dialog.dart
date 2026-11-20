@@ -1,6 +1,8 @@
 // ignore_for_file: non_constant_identifier_names
 import 'package:flutter/material.dart';
 
+import '../../common/database_failure.dart';
+
 import '../../common/app_language.dart';
 import '../../common/app_time_button.dart';
 import 'attendance_store.dart';
@@ -74,7 +76,10 @@ class _AttendanceEditDialogState extends State<AttendanceEditDialog> {
         setState(() {
           _str_Error = obj_Error is StateError
               ? obj_Error.message.toString()
-              : '저장하지 못했습니다. 다시 시도해 주세요.';
+              : DatabaseFailure.GetMessage(
+                  obj_Error,
+                  '저장하지 못했습니다. 다시 시도해 주세요.',
+                );
           _bool_Saving = false;
         });
       }

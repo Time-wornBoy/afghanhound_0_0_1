@@ -9,6 +9,8 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:path/path.dart' as path;
 import 'package:sqflite_sqlcipher/sqflite.dart' as cipher;
 
+import 'database_failure.dart';
+
 class EncryptedDatabase {
   static const _obj_Storage = FlutterSecureStorage();
   static Future<cipher.Database>? _future_Database;
@@ -35,20 +37,7 @@ class EncryptedDatabase {
         'afghanhound.encrypted.db',
       );
       final bool bool_Exists = await cipher.databaseExists(str_Encrypted);
-      String? str_Key = await _obj_Storage.read(key: 'database.key.v1');
-      if (str_Key == null) {
-        if (bool_Exists) {
-          throw StateError('Database encryption key is unavailable');
-        }
-        final obj_Random = Random.secure();
-        str_Key = base64UrlEncode(
-          List<int>.generate(32, (_) => obj_Random.nextInt(256)),
-        );
-        await _obj_Storage.write(key: 'database.key.v1', value: str_Key);
-        if (await _obj_Storage.read(key: 'database.key.v1') != str_Key) {
-          throw StateError('Database encryption key could not be saved');
-        }
-      }
+      final str_Key = await GetKey(bool_Exists);
       if (!bool_Exists && await cipher.databaseExists(str_Legacy)) {
         await ConvertLegacy(str_Legacy, str_Encrypted, str_Key);
       }
@@ -69,14 +58,41 @@ class EncryptedDatabase {
         }
         return obj_Database;
       } catch (_) {
-        await obj_Database.close();
+        try {
+          await obj_Database.close();
+        } catch (_) {
+          // Preserve the original validation failure if cleanup also fails.
+        }
         rethrow;
       }
-    } catch (_) {
+    } catch (obj_Error) {
       _future_Database = null;
       // Do not include SQL, keys or database values in error logs/UI.
-      throw StateError(
-        'Encrypted database could not be opened; existing data was retained',
+      throw DatabaseFailure.ConvertError(obj_Error);
+    }
+  }
+
+  static Future<String> GetKey(bool Bool_Exists) async {
+    try {
+      String? str_Key = await _obj_Storage.read(key: 'database.key.v1');
+      if (str_Key == null) {
+        if (Bool_Exists) {
+          throw DatabaseFailure(DatabaseFailureKind.keyUnavailable);
+        }
+        final obj_Random = Random.secure();
+        str_Key = base64UrlEncode(
+          List<int>.generate(32, (_) => obj_Random.nextInt(256)),
+        );
+        await _obj_Storage.write(key: 'database.key.v1', value: str_Key);
+        if (await _obj_Storage.read(key: 'database.key.v1') != str_Key) {
+          throw DatabaseFailure(DatabaseFailureKind.keyAccess);
+        }
+      }
+      return str_Key;
+    } catch (obj_Error) {
+      throw DatabaseFailure.ConvertError(
+        obj_Error,
+        Fallback: DatabaseFailureKind.keyAccess,
       );
     }
   }
@@ -90,11 +106,11 @@ class EncryptedDatabase {
     );
     if (list_Integrity.length != 1 ||
         list_Integrity.single.values.single != 'ok') {
-      throw StateError('Database integrity check failed');
+      throw DatabaseFailure(DatabaseFailureKind.integrity);
     }
     if ((await Obj_Database.rawQuery('PRAGMA cipher_integrity_check'))
         .isNotEmpty) {
-      throw StateError('Encrypted database authentication failed');
+      throw DatabaseFailure(DatabaseFailureKind.integrity);
     }
   }
 
@@ -138,7 +154,7 @@ class EncryptedDatabase {
               (await obj_Source.rawQuery(
                 'SELECT * FROM encrypted.$str_Table EXCEPT SELECT * FROM main.$str_Table LIMIT 1',
               )).isNotEmpty) {
-            throw StateError('Database migration verification failed');
+            throw DatabaseFailure(DatabaseFailureKind.integrity);
           }
         }
       } finally {

@@ -59,6 +59,7 @@ class TestCaptureCamera extends ValueNotifier<CameraValue>
     : super(CameraValue.uninitialized(Obj_Camera));
   Completer<void>? _obj_InitializeGate;
   Completer<void>? _obj_DisposeGate;
+  Completer<void>? _obj_StreamGate;
   final Completer<void> _obj_InitializeEntered = Completer<void>();
   final Completer<void> _obj_DisposeEntered = Completer<void>();
   Object? _obj_Error;
@@ -79,6 +80,7 @@ class TestCaptureCamera extends ValueNotifier<CameraValue>
   @override
   Future<void> startImageStream(void Function(CameraImage) OnAvailable) async {
     _int_Streams++;
+    await _obj_StreamGate?.future;
   }
 
   @override
@@ -164,10 +166,16 @@ class TestCaptureRecognition extends FaceRecognitionService {
   int _int_Confirmations = 0;
   int _int_Closes = 0;
   bool _bool_UsageError = false;
+  Completer<void>? _obj_InitializeGate;
+  int _int_Initializations = 0;
   FaceProfile? _obj_SavedProfile;
 
   @override
-  Future<void> Initialize() async {}
+  Future<void> Initialize() async {
+    _int_Initializations++;
+    await _obj_InitializeGate?.future;
+  }
+
   @override
   List<FaceProfile> GetProfiles() => _list_Profiles;
   @override
@@ -194,8 +202,10 @@ class TestCaptureRecognition extends FaceRecognitionService {
   }
 
   @override
-  Future<void> SetProfile(FaceProfile Obj_Profile, {EmployeeConsentDraft? Consent}) async =>
-      _obj_SavedProfile = Obj_Profile;
+  Future<void> SetProfile(
+    FaceProfile Obj_Profile, {
+    EmployeeConsentDraft? Consent,
+  }) async => _obj_SavedProfile = Obj_Profile;
   @override
   Future<void> SetSample(
     String Str_UserID,
@@ -214,6 +224,10 @@ class TestCaptureRecognition extends FaceRecognitionService {
 class TestCaptureAttendance extends AttendanceStore {
   int _int_Saves = 0;
   AttendanceRecord? _obj_Latest;
+  bool _bool_LatestError = false;
+  bool _bool_Created = true;
+  Object? _obj_SaveError;
+  int _int_LatestReads = 0;
   @override
   Future<bool> SetAttendance(
     FaceConsensus Obj_Match,
@@ -221,6 +235,8 @@ class TestCaptureAttendance extends AttendanceStore {
     DateTime dt_Captured,
   ) async {
     _int_Saves++;
+    if (_obj_SaveError != null) throw _obj_SaveError!;
+    if (!_bool_Created) return false;
     _obj_Latest = AttendanceRecord(
       UserID: Obj_Match.Profile!.UserID,
       Name: Obj_Match.Profile!.Name,
@@ -231,7 +247,11 @@ class TestCaptureAttendance extends AttendanceStore {
   }
 
   @override
-  Future<AttendanceRecord?> GetLatest(String Str_UserID) async => _obj_Latest;
+  Future<AttendanceRecord?> GetLatest(String Str_UserID) async {
+    _int_LatestReads++;
+    if (_bool_LatestError) throw StateError('test read failure');
+    return _obj_Latest;
+  }
 }
 
 class CaptureFixture {
@@ -467,7 +487,9 @@ void main() {
         obj_Fixture.Detection._dbl_Yaw = dbl_Yaw;
         for (int int_Frame = 0; int_Frame < 3; int_Frame++) {
           await obj_Fixture.Process();
-          obj_Fixture.Now = obj_Fixture.Now.add(const Duration(milliseconds: 500));
+          obj_Fixture.Now = obj_Fixture.Now.add(
+            const Duration(milliseconds: 500),
+          );
         }
       }
       expect(obj_Fixture.Recognition._int_Embeddings, 3);
@@ -482,71 +504,76 @@ void main() {
     },
   );
 
-  test('Pending enrollment inference pauses detection and advances on completion', () async {
-    final obj_Fixture = CaptureFixture();
-    addTearDown(obj_Fixture.Close);
-    obj_Fixture.Recognition._obj_EmbeddingGate =
-        Completer<Map<String, List<double>>>();
-    await obj_Fixture.Start();
-    obj_Fixture.Controller.SetRegistration(
-      const FaceRegistrationRequest('B', 'Test'),
-    );
-    for (int int_Frame = 0; int_Frame < 3; int_Frame++) {
+  test(
+    'Pending enrollment inference pauses detection and advances on completion',
+    () async {
+      final obj_Fixture = CaptureFixture();
+      addTearDown(obj_Fixture.Close);
+      obj_Fixture.Recognition._obj_EmbeddingGate =
+          Completer<Map<String, List<double>>>();
+      await obj_Fixture.Start();
+      obj_Fixture.Controller.SetRegistration(
+        const FaceRegistrationRequest('B', 'Test'),
+      );
+      for (int int_Frame = 0; int_Frame < 3; int_Frame++) {
+        await obj_Fixture.Process();
+        obj_Fixture.Now = obj_Fixture.Now.add(
+          const Duration(milliseconds: 500),
+        );
+      }
+      expect(obj_Fixture.Recognition._int_Embeddings, 1);
+      expect(obj_Fixture.Controller.Enrollment!.Count, 0);
       await obj_Fixture.Process();
-      obj_Fixture.Now = obj_Fixture.Now.add(const Duration(milliseconds: 500));
-    }
-    expect(obj_Fixture.Recognition._int_Embeddings, 1);
-    expect(obj_Fixture.Controller.Enrollment!.Count, 0);
-    await obj_Fixture.Process();
-    expect(obj_Fixture.Detection._int_Calls, 3);
-    obj_Fixture.Recognition._obj_EmbeddingGate!.complete(GetTestEmbeddings());
-    await Future<void>.delayed(Duration.zero);
-    expect(obj_Fixture.Controller.Enrollment!.Count, 1);
-    expect(obj_Fixture.Controller.Enrollment!.Progress, 0);
-  });
+      expect(obj_Fixture.Detection._int_Calls, 3);
+      obj_Fixture.Recognition._obj_EmbeddingGate!.complete(GetTestEmbeddings());
+      await Future<void>.delayed(Duration.zero);
+      expect(obj_Fixture.Controller.Enrollment!.Count, 1);
+      expect(obj_Fixture.Controller.Enrollment!.Progress, 0);
+    },
+  );
 
   for (final obj_Mode in AttendanceMode.values) {
     for (final obj_LatestMode in <AttendanceMode?>[
       null,
       ...AttendanceMode.values,
     ]) {
-      test('Identity confirmation for $obj_Mode after $obj_LatestMode', () async {
-        final obj_Fixture = CaptureFixture();
-        addTearDown(obj_Fixture.Close);
-        obj_Fixture.Recognition._dic_Embeddings = {
-          FaceModel.Mobile.ID: GetVector(FaceModel.Mobile),
-          FaceModel.Cava.ID: GetVector(FaceModel.Cava, 1),
-          FaceModel.SFace.ID: GetVector(FaceModel.SFace, 1),
-        };
-        if (obj_LatestMode != null) {
-          obj_Fixture.Attendance._obj_Latest = AttendanceRecord(
-            UserID: 'A',
-            Name: 'Test',
-            Mode: obj_LatestMode,
-            CapturedAtUTC: obj_Fixture.Now.subtract(const Duration(hours: 1)),
-          );
-        }
-        await obj_Fixture.Start();
-        obj_Fixture.Controller.SetMode(obj_Mode);
-        await obj_Fixture.Process();
-        final bool bool_Expected = obj_Mode == AttendanceMode.checkIn
-            ? obj_LatestMode != AttendanceMode.checkIn
-            : obj_LatestMode == AttendanceMode.checkIn;
-        expect(
-          obj_Fixture.Controller.Confirmation != null,
-          bool_Expected,
-        );
-        if (bool_Expected) {
-          await obj_Fixture.Controller.Confirmation!.Snapshot;
-        } else {
-          obj_Fixture.Now = obj_Fixture.Now.add(const Duration(seconds: 3));
+      test(
+        'Identity confirmation for $obj_Mode after $obj_LatestMode',
+        () async {
+          final obj_Fixture = CaptureFixture();
+          addTearDown(obj_Fixture.Close);
+          obj_Fixture.Recognition._dic_Embeddings = {
+            FaceModel.Mobile.ID: GetVector(FaceModel.Mobile),
+            FaceModel.Cava.ID: GetVector(FaceModel.Cava, 1),
+            FaceModel.SFace.ID: GetVector(FaceModel.SFace, 1),
+          };
+          if (obj_LatestMode != null) {
+            obj_Fixture.Attendance._obj_Latest = AttendanceRecord(
+              UserID: 'A',
+              Name: 'Test',
+              Mode: obj_LatestMode,
+              CapturedAtUTC: obj_Fixture.Now.subtract(const Duration(hours: 1)),
+            );
+          }
+          await obj_Fixture.Start();
+          obj_Fixture.Controller.SetMode(obj_Mode);
           await obj_Fixture.Process();
-          expect(obj_Fixture.Controller.Confirmation, isNull);
-          expect(obj_Fixture.Controller.Feedback.Title, isNotNull);
-        }
-        expect(obj_Fixture.Attendance._int_Saves, 0);
-        expect(obj_Fixture.Recognition._int_Confirmations, 0);
-      });
+          final bool bool_Expected = obj_Mode == AttendanceMode.checkIn
+              ? obj_LatestMode != AttendanceMode.checkIn
+              : obj_LatestMode == AttendanceMode.checkIn;
+          expect(obj_Fixture.Controller.Confirmation != null, bool_Expected);
+          if (bool_Expected) {
+            await obj_Fixture.Controller.Confirmation!.Snapshot;
+          } else {
+            obj_Fixture.Now = obj_Fixture.Now.add(const Duration(seconds: 3));
+            await obj_Fixture.Process();
+            expect(obj_Fixture.Controller.Confirmation, isNull);
+            expect(obj_Fixture.Controller.Feedback.Title, isNotNull);
+          }
+          expect(obj_Fixture.Attendance._int_Saves, 0);
+          expect(obj_Fixture.Recognition._int_Confirmations, 0);
+        },
+      );
     }
   }
 
@@ -576,7 +603,7 @@ void main() {
   });
 
   testWidgets(
-    'Inference timeout blocks retries even after the native result arrives',
+    'Inference timeout blocks overlap, discards late results and recovers',
     (Obj_Tester) async {
       final obj_Fixture = CaptureFixture();
       // fake_async 영역이 종료되기 전에 카메라의 비동기 정리를 완료합니다.
@@ -588,16 +615,240 @@ void main() {
         await Obj_Tester.pump();
         await Obj_Tester.pump(const Duration(seconds: 11));
         expect(obj_Fixture.Controller.IsRecognitionStalled, isTrue);
-        obj_Fixture.Recognition._obj_EmbeddingGate!.complete(
-          GetTestEmbeddings(),
-        );
-        await Obj_Tester.pump();
         obj_Fixture.Now = obj_Fixture.Now.add(const Duration(seconds: 12));
         await obj_Fixture.Controller.ProcessFrame(GetImage());
         await Obj_Tester.pump();
         expect(obj_Fixture.Recognition._int_Embeddings, 1);
+        obj_Fixture.Recognition._obj_EmbeddingGate!.complete(
+          GetTestEmbeddings(),
+        );
+        await Obj_Tester.pump();
+        expect(obj_Fixture.Controller.IsRecognitionStalled, isFalse);
         expect(obj_Fixture.Attendance._int_Saves, 0);
+        obj_Fixture.Recognition._obj_EmbeddingGate = null;
+        obj_Fixture.Now = obj_Fixture.Now.add(const Duration(seconds: 1));
+        await obj_Fixture.Controller.ProcessFrame(GetImage());
+        await Obj_Tester.pump();
+        expect(obj_Fixture.Recognition._int_Embeddings, 2);
+        expect(obj_Fixture.Attendance._int_Saves, 1);
       } finally {
+        await obj_Fixture.Close();
+      }
+    },
+  );
+
+  test(
+    'A committed attendance result does not depend on a second read',
+    () async {
+      final obj_Fixture = CaptureFixture();
+      addTearDown(obj_Fixture.Close);
+      obj_Fixture.Attendance._bool_LatestError = true;
+      await obj_Fixture.Start();
+      await obj_Fixture.Process();
+      expect(obj_Fixture.Attendance._int_Saves, 1);
+      expect(obj_Fixture.Attendance._int_LatestReads, 0);
+      expect(
+        obj_Fixture.Controller.Feedback.SuccessMode,
+        AttendanceMode.checkIn,
+      );
+      expect(
+        obj_Fixture.Controller.Feedback.Detail,
+        AttendanceRecord.GetDisplayTime(obj_Fixture.Now),
+      );
+    },
+  );
+
+  test(
+    'A rejected or failed write never displays attendance success',
+    () async {
+      final obj_Fixture = CaptureFixture();
+      addTearDown(obj_Fixture.Close);
+      obj_Fixture.Attendance._bool_Created = false;
+      await obj_Fixture.Start();
+      await obj_Fixture.Process();
+      expect(obj_Fixture.Attendance._int_LatestReads, 1);
+      expect(obj_Fixture.Controller.Feedback.SuccessMode, isNull);
+      obj_Fixture.Attendance._obj_SaveError = StateError('test save failure');
+      obj_Fixture.Now = obj_Fixture.Now.add(const Duration(seconds: 1));
+      await obj_Fixture.Process();
+      expect(obj_Fixture.Controller.Feedback.SuccessMode, isNull);
+      expect(obj_Fixture.Controller.IsSaving, isFalse);
+    },
+  );
+
+  test(
+    'Manual restart still queues behind an ordinary camera disposal',
+    () async {
+      final obj_Fixture = CaptureFixture();
+      addTearDown(obj_Fixture.Close);
+      await obj_Fixture.Start();
+      final obj_Gate = Completer<void>();
+      final obj_Camera = obj_Fixture.Cameras.single
+        .._obj_DisposeGate = obj_Gate;
+      obj_Fixture.Controller.SetRequested(false);
+      await obj_Camera._obj_DisposeEntered.future;
+      obj_Fixture.Controller.SetRequested(true);
+      expect(obj_Fixture.Controller.IsRequested, isTrue);
+      expect(obj_Fixture.Controller.Error, isNull);
+      expect(obj_Fixture.Cameras.length, 1);
+      obj_Gate.complete();
+      await obj_Fixture.Controller.CameraOperation;
+      expect(obj_Fixture.Cameras.length, 2);
+      expect(obj_Fixture.Controller.IsRequested, isTrue);
+    },
+  );
+
+  test(
+    'An ordinary in-flight detection does not block manual restart',
+    () async {
+      final obj_Fixture = CaptureFixture();
+      addTearDown(obj_Fixture.Close);
+      final obj_Gate = Completer<FaceDetectionResult>();
+      obj_Fixture.Detection._obj_Gate = obj_Gate;
+      await obj_Fixture.Start();
+      final future_Frame = obj_Fixture.Controller.ProcessFrame(GetImage());
+      obj_Fixture.Controller.SetRequested(false);
+      await obj_Fixture.Controller.CameraOperation;
+      await obj_Fixture.Start();
+      expect(obj_Fixture.Controller.IsRequested, isTrue);
+      expect(obj_Fixture.Controller.Error, isNull);
+      obj_Gate.complete(obj_Fixture.Detection.GetResult());
+      await future_Frame;
+      expect(obj_Fixture.Attendance._int_Saves, 0);
+      expect(obj_Fixture.Controller.Result, isNull);
+    },
+  );
+
+  for (final str_Phase in ['model', 'initialize', 'stream']) {
+    testWidgets('Camera timeout during $str_Phase waits for safe cleanup', (
+      Obj_Tester,
+    ) async {
+      final obj_Fixture = CaptureFixture();
+      final obj_Gate = Completer<void>();
+      final obj_Camera = TestCaptureCamera(obj_FrontCamera);
+      obj_Fixture.FirstCamera = obj_Camera;
+      switch (str_Phase) {
+        case 'model':
+          obj_Fixture.Recognition._obj_InitializeGate = obj_Gate;
+        case 'initialize':
+          obj_Camera._obj_InitializeGate = obj_Gate;
+        case 'stream':
+          obj_Camera._obj_StreamGate = obj_Gate;
+      }
+      try {
+        final future_Start = obj_Fixture.Start();
+        await Obj_Tester.pump();
+        await Obj_Tester.pump(const Duration(seconds: 31));
+        await future_Start;
+        expect(obj_Fixture.Controller.IsStarting, isFalse);
+        expect(obj_Fixture.Controller.IsRequested, isFalse);
+        expect(obj_Fixture.Controller.Error, 'stability.camera_pending');
+        await obj_Fixture.Start();
+        expect(obj_Fixture.Recognition._int_Initializations, 1);
+        obj_Gate.complete();
+        await Obj_Tester.pump();
+        expect(obj_Fixture.Controller.Controller, isNull);
+        expect(obj_Camera._int_Disposals, str_Phase == 'model' ? 0 : 1);
+        expect(obj_Camera._int_Streams, str_Phase == 'stream' ? 1 : 0);
+        expect(obj_Fixture.Controller.Error, 'stability.camera_ready');
+        await obj_Fixture.Start();
+        expect(obj_Fixture.Controller.Controller, isNotNull);
+        expect(obj_Fixture.Controller.Error, isNull);
+      } finally {
+        if (!obj_Gate.isCompleted) obj_Gate.complete();
+        await obj_Fixture.Close();
+      }
+    });
+  }
+
+  testWidgets('A timed-out camera disposal blocks replacement until settled', (
+    Obj_Tester,
+  ) async {
+    final obj_Fixture = CaptureFixture();
+    final obj_Gate = Completer<void>();
+    try {
+      await obj_Fixture.Start();
+      final obj_Camera = obj_Fixture.Cameras.single
+        .._obj_DisposeGate = obj_Gate;
+      obj_Fixture.Controller.SetActive(false);
+      await Obj_Tester.pump();
+      await Obj_Tester.pump(const Duration(seconds: 31));
+      await obj_Fixture.Controller.CameraOperation;
+      obj_Fixture.Controller.SetActive(true);
+      await obj_Fixture.Start();
+      expect(obj_Fixture.Cameras.length, 1);
+      expect(obj_Camera._int_Disposals, 1);
+      obj_Gate.complete();
+      await Obj_Tester.pump();
+      await obj_Fixture.Start();
+      expect(obj_Fixture.Cameras.length, 2);
+      expect(obj_Fixture.Controller.Error, isNull);
+    } finally {
+      if (!obj_Gate.isCompleted) obj_Gate.complete();
+      await obj_Fixture.Close();
+    }
+  });
+
+  testWidgets(
+    'Detection timeout rejects late frames and allows a clean restart',
+    (Obj_Tester) async {
+      final obj_Fixture = CaptureFixture();
+      final obj_Gate = Completer<FaceDetectionResult>();
+      obj_Fixture.Detection._obj_Gate = obj_Gate;
+      try {
+        await obj_Fixture.Start();
+        final future_Frame = obj_Fixture.Controller.ProcessFrame(GetImage());
+        await Obj_Tester.pump();
+        await Obj_Tester.pump(const Duration(seconds: 11));
+        await future_Frame;
+        expect(obj_Fixture.Controller.Error, 'stability.detection_pending');
+        expect(obj_Fixture.Controller.IsRequested, isFalse);
+        await obj_Fixture.Start();
+        expect(obj_Fixture.Detection._int_Calls, 1);
+        expect(obj_Fixture.Cameras.length, 1);
+        obj_Gate.complete(obj_Fixture.Detection.GetResult());
+        await Obj_Tester.pump();
+        expect(obj_Fixture.Controller.Result, isNull);
+        expect(obj_Fixture.Attendance._int_Saves, 0);
+        obj_Fixture.Detection._obj_Gate = null;
+        await obj_Fixture.Start();
+        obj_Fixture.Now = obj_Fixture.Now.add(const Duration(seconds: 12));
+        await obj_Fixture.Controller.ProcessFrame(GetImage());
+        await Obj_Tester.pump();
+        expect(obj_Fixture.Detection._int_Calls, 2);
+        expect(obj_Fixture.Attendance._int_Saves, 1);
+      } finally {
+        if (!obj_Gate.isCompleted) {
+          obj_Gate.complete(obj_Fixture.Detection.GetResult());
+        }
+        await obj_Fixture.Close();
+      }
+    },
+  );
+
+  testWidgets(
+    'A late inference error releases the lock without an unhandled error',
+    (Obj_Tester) async {
+      final obj_Fixture = CaptureFixture();
+      final obj_Gate = Completer<Map<String, List<double>>>();
+      obj_Fixture.Recognition._obj_EmbeddingGate = obj_Gate;
+      try {
+        await obj_Fixture.Start();
+        await obj_Fixture.Controller.ProcessFrame(GetImage());
+        await Obj_Tester.pump();
+        await Obj_Tester.pump(const Duration(seconds: 11));
+        obj_Gate.completeError(StateError('late failure'));
+        await Obj_Tester.pump();
+        expect(obj_Fixture.Controller.IsRecognitionStalled, isFalse);
+        expect(obj_Fixture.Attendance._int_Saves, 0);
+        expect(Obj_Tester.takeException(), isNull);
+        obj_Fixture.Recognition._obj_EmbeddingGate = null;
+        obj_Fixture.Now = obj_Fixture.Now.add(const Duration(seconds: 12));
+        await obj_Fixture.Controller.ProcessFrame(GetImage());
+        await Obj_Tester.pump();
+        expect(obj_Fixture.Attendance._int_Saves, 1);
+      } finally {
+        if (!obj_Gate.isCompleted) obj_Gate.complete(GetTestEmbeddings());
         await obj_Fixture.Close();
       }
     },

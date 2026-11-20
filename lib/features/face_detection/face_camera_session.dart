@@ -28,6 +28,13 @@ class FaceCameraSession {
     bool Function() ValidateActive,
   ) async {
     CameraController? obj_Controller;
+    Future<void> DisposeController() async {
+      final obj_Closing = obj_Controller;
+      obj_Controller = null;
+      if (identical(_obj_Controller, obj_Closing)) _obj_Controller = null;
+      await obj_Closing?.dispose();
+    }
+
     try {
       final list_Cameras = await _func_GetCameras();
       final obj_Camera = list_Cameras.firstWhere(
@@ -36,16 +43,16 @@ class FaceCameraSession {
       );
       if (!ValidateActive()) return;
       obj_Controller = _func_CreateController(obj_Camera);
-      await obj_Controller.initialize();
+      await obj_Controller!.initialize();
       if (!ValidateActive()) {
-        await obj_Controller.dispose();
+        await DisposeController();
         return;
       }
       _obj_Controller = obj_Controller;
-      await obj_Controller.startImageStream(OnFrame);
+      await obj_Controller!.startImageStream(OnFrame);
+      if (!ValidateActive()) await DisposeController();
     } catch (_) {
-      _obj_Controller = null;
-      await obj_Controller?.dispose();
+      await DisposeController();
       rethrow;
     }
   }

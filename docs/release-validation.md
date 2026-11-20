@@ -9,6 +9,23 @@ Run from the repository root with one unlocked USB-debugging device connected:
 Use `-Str_DeviceID <adb-device-id>` when multiple devices are connected.
 Flutter and Android SDK paths are read from `android/local.properties`.
 
+For the stability patch, also validate native attendance persistence, ten camera
+restarts, three Home/return cycles, three screen-off/wake cycles, and a five-minute
+camera/ML Kit soak with periodic synthetic three-model inference:
+
+```powershell
+& .\scripts\Validate-Release.ps1 -Str_DeviceID <adb-device-id> -Stability -Int_SoakSeconds 300
+```
+
+Notify the device owner before running this mode: it intentionally switches the
+tablet screen and turns it off/on. A secure lock screen may require the owner to
+unlock it. This uses only the separately verified `.securitytest` package, saves
+no camera frames, and stops the test app when finished. The lifecycle harness
+uses the production camera controller and native services; it does not validate
+the full consent/advertising UI or real-person matching accuracy. Logs distinguish
+actual OS lifecycle callbacks from the host's requested actions. The soak is a
+bounded test, not an overnight endurance or memory-leak certification.
+
 The script runs the existing unit/widget tests, then builds a release APK for
 `integration_test/release_validation_test.dart` with the production R8 rules.
 It checks the APK package name before installing the separate

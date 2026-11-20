@@ -1,4 +1,16 @@
 {
+  "stability.camera_pending": "카메라 응답을 기다리고 있습니다. 기존 작업이 끝나면 다시 시작할 수 있습니다. 계속 지연되면 앱을 완전히 종료한 뒤 다시 실행해 주세요.",
+  "stability.camera_ready": "이전 작업이 종료되었습니다. 검출 시작을 눌러 다시 시도해 주세요.",
+  "stability.detection_pending": "얼굴 검출 응답을 기다리고 있습니다. 기존 작업이 끝나면 다시 시작할 수 있습니다. 계속 지연되면 앱을 완전히 종료한 뒤 다시 실행해 주세요.",
+  "stability.recognition_pending": "얼굴 인식 응답이 지연되고 있습니다. 기존 작업이 끝나면 인식을 재개합니다. 계속 지연되면 앱을 완전히 종료한 뒤 다시 실행해 주세요.",
+  "stability.recognition_ready": "얼굴 인식을 다시 시작합니다. 등록 중이었다면 얼굴 등록을 다시 진행해 주세요.",
+  "database.storage_full": "저장공간이 부족합니다. 공간을 확보한 뒤 다시 시도해 주세요.",
+  "database.key_unavailable": "저장된 데이터를 여는 암호화 키를 찾지 못했습니다. 앱 데이터를 삭제하거나 재설치하지 말고 지원을 요청해 주세요.",
+  "database.key_access": "암호화 키에 접근하지 못했습니다. 기기 잠금을 해제하고 앱을 다시 실행해 주세요. 반복되면 앱 데이터를 유지한 상태로 지원을 요청해 주세요.",
+  "database.integrity": "데이터 무결성 검사에 실패했습니다. 앱 데이터를 유지한 상태로 지원을 요청해 주세요.",
+  "database.unreadable": "저장된 데이터를 읽을 수 없습니다. 암호화 키 또는 데이터 파일 확인이 필요합니다. 앱 데이터를 유지한 상태로 지원을 요청해 주세요.",
+  "database.busy": "다른 저장 작업이 진행 중입니다. 잠시 후 다시 시도해 주세요.",
+  "database.unavailable": "저장된 데이터에 접근하지 못했습니다. 앱을 다시 실행해 주세요. 반복되면 앱 데이터를 유지한 상태로 지원을 요청해 주세요.",
 "night.title": "야간 근무 시간대", "night.description": "기본값은 22:00~06:00입니다. 한국 시간 기준이며, 변경하면 이전 기록을 포함한 월 근무내역과 Excel의 주·야 집계를 다시 계산합니다. 총 근무시간은 바뀌지 않습니다. 이 설정은 관리용 집계 기준이며 법정 야간근로 기준이나 수당 지급 의무를 변경하지 않습니다.", "night.start": "시작  {time}", "night.end": "종료  {time}", "night.invalid": "시작과 종료 시간을 다르게 선택해 주세요.", "night.error": "설정을 불러오거나 저장하지 못했습니다. 다시 시도해 주세요.",
 "attendance.delete": "삭제하기", "attendance.delete_title": "삭제하시겠습니까?", "attendance.delete_body": "{name}님의 이 출퇴근 내역과 수정 이력을 영구 삭제합니다. 복구할 수 없습니다.", "attendance.delete_wait": "{seconds}초 후 삭제 가능", "attendance.delete_error": "삭제하지 못했습니다. 내역을 새로고침한 뒤 다시 시도해 주세요.",
 

@@ -1,4 +1,8 @@
-param([string]$Str_DeviceID = '')
+param(
+    [string]$Str_DeviceID = '',
+    [switch]$Stability,
+    [ValidateRange(60, 900)][int]$Int_SoakSeconds = 300
+)
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -51,6 +55,7 @@ function ValidateReleaseConstructors([string]$Str_MappingPath) {
 }
 
 $str_Root = Split-Path $PSScriptRoot -Parent
+$bool_TestStarted = $false
 Push-Location $str_Root
 try {
     $arr_Properties = Get-Content 'android/local.properties'
@@ -91,9 +96,12 @@ try {
 
     Write-Host '[2/3] Building an isolated release test APK with R8 enabled...'
     InvokeChecked $str_Flutter @(
-        'build', 'apk', '--release', '--no-pub', "--target-platform=$str_Target",
+        # Refresh generated plugin registration for release after widget tests.
+        'build', 'apk', '--release', "--target-platform=$str_Target",
         '--target=integration_test/release_validation_test.dart',
-        '--android-project-arg=securityTest=true', "--dart-define=RELEASE_VALIDATION_RUN_ID=$str_RunID"
+        '--android-project-arg=securityTest=true', "--dart-define=RELEASE_VALIDATION_RUN_ID=$str_RunID",
+        "--dart-define=STABILITY_VALIDATION=$($Stability.IsPresent.ToString().ToLowerInvariant())",
+        "--dart-define=STABILITY_SOAK_SECONDS=$Int_SoakSeconds"
     )
     $str_TestAPK = Join-Path $str_Output 'release-validation.apk'
     Copy-Item -LiteralPath $str_APK -Destination $str_TestAPK
@@ -109,18 +117,49 @@ try {
     InvokeChecked $str_ADB @('-s', $Str_DeviceID, 'install', '-r', $str_TestAPK)
     InvokeChecked $str_ADB @('-s', $Str_DeviceID, 'shell', 'pm', 'grant', $str_Package, 'android.permission.CAMERA')
     InvokeChecked $str_ADB @('-s', $Str_DeviceID, 'shell', 'am', 'force-stop', $str_Package)
+    if ($Stability) {
+        # The display may have timed out while the APK was being built.
+        InvokeChecked $str_ADB @('-s', $Str_DeviceID, 'shell', 'input', 'keyevent', 'KEYCODE_WAKEUP')
+        InvokeChecked $str_ADB @('-s', $Str_DeviceID, 'shell', 'wm', 'dismiss-keyguard')
+        Start-Sleep -Seconds 1
+    }
     $str_Launch = InvokeChecked $str_ADB @('-s', $Str_DeviceID, 'shell', 'am', 'start', '-W', '-n',
         "$str_Package/com.example.afghanhound_0_0_1.MainActivity") | Out-String
     if ($str_Launch -match 'Error:|Exception') { throw $str_Launch }
+    $bool_TestStarted = $true
     $str_PID = (InvokeChecked $str_ADB @('-s', $Str_DeviceID, 'shell', 'pidof', $str_Package) | Out-String).Trim()
     if ($str_PID -notmatch '^\d+$') { throw 'The test app did not start.' }
     $str_Result = "RELEASE_VALIDATION:${str_RunID}:"
-    $dt_Deadline = (Get-Date).AddMinutes(3)
+    $dt_Deadline = (Get-Date).AddSeconds($(if ($Stability) { $Int_SoakSeconds + 360 } else { 180 }))
+    $set_Actions = [Collections.Generic.HashSet[string]]::new()
     do {
         $str_Log = InvokeChecked $str_ADB @('-s', $Str_DeviceID, 'logcat', '-d', "--pid=$str_PID") | Out-String
         Set-Content -LiteralPath (Join-Path $str_Output 'device.log') -Value $str_Log -Encoding UTF8
+        if ($Stability) {
+            $str_Pattern = "STABILITY:${str_RunID}:(PAUSE|RESUME):(home|lock):([1-3])"
+            foreach ($obj_Match in [regex]::Matches($str_Log, $str_Pattern)) {
+                if (!$set_Actions.Add($obj_Match.Value)) { continue }
+                $str_Phase = $obj_Match.Groups[1].Value
+                $str_Action = $obj_Match.Groups[2].Value
+                Write-Host "Device lifecycle: $str_Phase $str_Action cycle $($obj_Match.Groups[3].Value)"
+                if ($str_Phase -eq 'PAUSE') {
+                    $str_Key = if ($str_Action -eq 'home') { 'KEYCODE_HOME' } else { 'KEYCODE_SLEEP' }
+                    InvokeChecked $str_ADB @('-s', $Str_DeviceID, 'shell', 'input', 'keyevent', $str_Key)
+                } else {
+                    if ($str_Action -eq 'lock') {
+                        InvokeChecked $str_ADB @('-s', $Str_DeviceID, 'shell', 'input', 'keyevent', 'KEYCODE_WAKEUP')
+                        InvokeChecked $str_ADB @('-s', $Str_DeviceID, 'shell', 'wm', 'dismiss-keyguard')
+                    }
+                    InvokeChecked $str_ADB @('-s', $Str_DeviceID, 'shell', 'am', 'start', '-W', '-n',
+                        "$str_Package/com.example.afghanhound_0_0_1.MainActivity")
+                }
+            }
+        }
         if ($str_Log.Contains($str_Result + 'FAIL')) { throw "Device tests failed. Log: $str_Output/device.log" }
         if ($str_Log.Contains($str_Result + 'PASS')) {
+            if ($Stability) {
+                InvokeChecked $str_ADB @('-s', $Str_DeviceID, 'shell', 'am', 'force-stop', $str_Package)
+            }
             Write-Host "PASS: Release validation completed. Log: $str_Output/device.log"
             Write-Host 'Next: verify attendance in the main app. Then build the AAB with --target=lib/main.dart.'
             return
@@ -128,7 +167,12 @@ try {
         if ($str_Log -match 'FATAL EXCEPTION|Fatal signal') { throw "Native crash. Log: $str_Output/device.log" }
         Start-Sleep -Seconds 2
     } while ((Get-Date) -lt $dt_Deadline)
-    throw "No test result received within three minutes. Log: $str_Output/device.log"
+    throw "No test result received before the validation deadline. Log: $str_Output/device.log"
 } finally {
+    if ($Stability -and $bool_TestStarted) {
+        # This identifier was verified against the APK before installation.
+        & $str_ADB -s $Str_DeviceID shell am force-stop $str_Package
+        & $str_ADB -s $Str_DeviceID shell input keyevent KEYCODE_WAKEUP
+    }
     Pop-Location
 }

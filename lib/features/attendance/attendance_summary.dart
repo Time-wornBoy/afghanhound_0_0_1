@@ -33,6 +33,24 @@ class AttendanceSummary {
       .toStringAsFixed(2)
       .replaceFirst(RegExp(r'\.?0+$'), '');
 
+  static Map<DateTime, List<AttendanceSummary>> GetSummaries(
+    ({
+      List<AttendanceSession> Sessions,
+      Map<String, String> People,
+      List<DateTime> Months,
+      NightWorkPeriod Period,
+    })
+    Obj_Request,
+  ) => {
+    for (final dt_Month in Obj_Request.Months)
+      dt_Month: GetSummary(
+        Obj_Request.Sessions,
+        Obj_Request.People,
+        dt_Month,
+        Period: Obj_Request.Period,
+      ),
+  };
+
   static List<AttendanceSummary> GetSummary(
     List<AttendanceSession> List_Sessions,
     Map<String, String> Dic_People,

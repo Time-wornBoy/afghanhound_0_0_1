@@ -13,10 +13,13 @@ import 'package:afghanhound_0_0_1/features/attendance/attendance_store.dart';
 import 'package:afghanhound_0_0_1/features/attendance/attendance_summary.dart';
 
 class SearchStore extends AttendanceStore {
+  int Hours = 8;
+  int Loads = 0;
   @override
   Future<Map<String, String>> GetPeople() async => {'A': '김태윤', 'B': '이민수'};
   @override
   Future<List<AttendanceSession>> GetSessions() async {
+    Loads++;
     final dt_Now = AttendanceSummary.GetKST(DateTime.now());
     return [
       for (final int_Offset in [0, 1])
@@ -40,7 +43,7 @@ class SearchStore extends AttendanceStore {
                 dt_Now.year,
                 dt_Now.month - int_Offset,
                 1,
-                int_Offset == 0 ? 8 : 2,
+                int_Offset == 0 ? Hours : 2,
               ),
             ),
           ),
@@ -70,11 +73,41 @@ class CaptureFilePicker extends FilePickerPlatform {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUp(() async {
+    FlutterSecureStorage.setMockInitialValues({});
+    await AppLanguage.Initialize();
+  });
+  testWidgets('Monthly cache is reused by filters and replaced on refresh', (
+    Obj_Tester,
+  ) async {
+    final obj_Store = SearchStore();
+    await Obj_Tester.pumpWidget(
+      MaterialApp(home: AttendanceMonthlyPage(Store: obj_Store)),
+    );
+    await Obj_Tester.pumpAndSettle();
+    final dynamic obj_State = Obj_Tester.state(
+      find.byType(AttendanceMonthlyPage),
+    );
+    final List<AttendanceSummary> list_Initial = obj_State.GetSummaries();
+    expect(list_Initial.first.TotalSeconds, 8 * 3600);
+    obj_Store.Hours = 10;
+    await Obj_Tester.enterText(find.byType(TextField), '태윤');
+    await Obj_Tester.pumpAndSettle();
+    final List<AttendanceSummary> list_Filtered = obj_State.GetSummaries();
+    expect(identical(list_Filtered.single, list_Initial.first), isTrue);
+    expect(obj_Store.Loads, 1);
+    await obj_State.GetRecords();
+    await Obj_Tester.pumpAndSettle();
+    final List<AttendanceSummary> list_Refreshed = obj_State.GetSummaries();
+    expect(list_Refreshed.single.TotalSeconds, 10 * 3600);
+    expect(identical(list_Refreshed.single, list_Initial.first), isFalse);
+    expect(obj_Store.Loads, 2);
+  });
+
   testWidgets(
     'Current month and partial name filter determine the saved Excel contents',
     (obj_Tester) async {
-      FlutterSecureStorage.setMockInitialValues({});
-      await AppLanguage.Initialize();
       final obj_Previous = FilePickerPlatform.instance;
       final obj_Picker = CaptureFilePicker();
       FilePickerPlatform.instance = obj_Picker;

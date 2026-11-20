@@ -12,6 +12,7 @@ val isolatedTestTargets = listOf(
     "integration_test/database_security_test.dart",
     "integration_test/face_model_test.dart",
     "integration_test/release_validation_test.dart",
+    "integration_test/stability_device_test.dart",
 )
 check(isolatedTestTargets.none {
     project.findProperty("target").toString().replace('\\', '/').endsWith(it)

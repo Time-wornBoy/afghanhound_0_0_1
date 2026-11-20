@@ -1,4 +1,6 @@
 // ignore_for_file: non_constant_identifier_names
+import 'package:flutter/foundation.dart';
+
 import '../face_recognition/face_database.dart';
 import '../face_recognition/face_consensus.dart';
 
@@ -178,14 +180,33 @@ class AttendanceStore {
 
   Future<List<AttendanceSession>> GetSessions() async {
     final obj_Database = await _obj_Database.GetDatabase();
-    final list_Records = ConvertRecords(
-      await obj_Database.query(
-        'AttendanceEffectiveRecords',
-        orderBy: 'EffectiveAtUTC, RecordKey',
-      ),
+    final list_Rows = await obj_Database.query(
+      'AttendanceEffectiveRecords',
+      columns: [
+        'RecordKey',
+        'UserKey',
+        'Name',
+        'Mode',
+        'EffectiveAtUTC',
+        'CapturedAtUTC',
+        'LatestEditID',
+        'ManualReason',
+        'EditReason',
+        'EnteredAtUTC',
+        'PairingOrder',
+      ],
     );
-    return ConvertSessions(list_Records);
+    // ConvertSessions already applies the authoritative pairing order. Avoid a
+    // second SQL sort, and move large conversions off the UI isolate. Keep all
+    // boundary records so edited, overnight and unmatched sessions stay intact.
+    return list_Rows.length < 500
+        ? ConvertStoredSessions(list_Rows)
+        : compute(ConvertStoredSessions, list_Rows);
   }
+
+  static List<AttendanceSession> ConvertStoredSessions(
+    List<Map<String, Object?>> List_Rows,
+  ) => ConvertSessions(ConvertRecords(List_Rows));
 
   // 수동 보완 시 확정한 순서로 연결하여 이후 시간 수정에도 근무 쌍을 보존합니다.
   static List<AttendanceSession> ConvertSessions(

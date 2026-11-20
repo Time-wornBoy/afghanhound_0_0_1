@@ -1,4 +1,16 @@
 {
+  "stability.camera_pending": "Waiting for the camera to respond. You can restart once the current operation finishes. If the delay continues, fully close and reopen the app.",
+  "stability.camera_ready": "The previous operation has finished. Tap Start detection to try again.",
+  "stability.detection_pending": "Waiting for face detection to respond. You can restart once the current operation finishes. If the delay continues, fully close and reopen the app.",
+  "stability.recognition_pending": "Face recognition is taking longer than expected. Recognition will resume when the current operation finishes. If the delay continues, fully close and reopen the app.",
+  "stability.recognition_ready": "Face recognition is resuming. If you were enrolling a face, please start enrollment again.",
+  "database.storage_full": "Storage is full. Free up space and try again.",
+  "database.key_unavailable": "The encryption key for your saved data is missing. Please contact support without clearing app data or reinstalling the app.",
+  "database.key_access": "The encryption key could not be accessed. Unlock the device and reopen the app. If this continues, keep your app data and contact support.",
+  "database.integrity": "The data integrity check failed. Please keep your app data and contact support.",
+  "database.unreadable": "Saved data could not be read. The encryption key or data file needs to be checked. Please keep your app data and contact support.",
+  "database.busy": "Another storage operation is in progress. Please try again shortly.",
+  "database.unavailable": "Saved data could not be accessed. Reopen the app. If this continues, keep your app data and contact support.",
 "night.title": "Night work period", "night.description": "Default: 22:00–06:00, Korea Standard Time. Changes recalculate day/night hours for all monthly records and Excel exports, including past records. Total hours stay unchanged. This is a management reporting setting; it does not change statutory night-work definitions or allowance obligations.", "night.start": "Start  {time}", "night.end": "End  {time}", "night.invalid": "Choose different start and end times.", "night.error": "Could not load or save the setting. Please try again.",
 "attendance.delete": "Delete", "attendance.delete_title": "Delete this record?", "attendance.delete_body": "Permanently delete this attendance session and its edit history for {name}. This cannot be undone.", "attendance.delete_wait": "Delete available in {seconds}s", "attendance.delete_error": "Could not delete. Refresh the records and try again.",
 

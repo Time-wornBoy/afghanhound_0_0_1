@@ -6,6 +6,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../../common/app_language.dart';
+import '../../common/database_failure.dart';
+import '../../common/pending_operation.dart';
 import '../attendance/attendance_feedback.dart';
 import '../attendance/attendance_store.dart';
 import '../face_recognition/face_confirmation.dart';
@@ -38,6 +40,18 @@ class FaceDetectionController extends ChangeNotifier {
        _func_RegistrationCompleted = OnRegistrationCompleted;
 
   static const Duration DetectionInterval = Duration(milliseconds: 500);
+  static const Duration CameraTimeout = Duration(seconds: 30);
+  static const Duration DetectionTimeout = Duration(seconds: 10);
+  late final PendingOperation<void> _obj_CameraOperation = PendingOperation(
+    OnSettled: SetCameraSettled,
+  );
+  late final PendingOperation<FaceDetectionResult> _obj_DetectionOperation =
+      PendingOperation(OnSettled: SetDetectionSettled);
+  late final PendingOperation<Map<String, List<double>>>
+  _obj_RecognitionOperation = PendingOperation(
+    OnSettled: SetRecognitionSettled,
+  );
+  int _int_CameraGeneration = 0;
   final FaceDetectionService _obj_Service;
   final FaceRecognitionService _obj_Recognition;
   final AttendanceStore _obj_Attendance;
@@ -83,7 +97,9 @@ class FaceDetectionController extends ChangeNotifier {
   FaceConfirmation? get Confirmation => _obj_Confirmation;
   String? get CompletedName => _str_CompletedName;
   String? get Error => _str_Error;
-  String get RecognitionStatus => _str_RecognitionStatus;
+  String get RecognitionStatus => _bool_RecognitionStalled
+      ? 'stability.recognition_pending'
+      : _str_RecognitionStatus;
   bool get IsOpen => !_bool_Closed;
   bool get IsReady => _bool_Ready;
   bool get IsRequested => _bool_Requested;
@@ -121,6 +137,16 @@ class FaceDetectionController extends ChangeNotifier {
 
   void SetRequested(bool Bool_Requested) {
     if (_bool_Closed) return;
+    if (Bool_Requested &&
+        (_obj_CameraOperation.HasTimedOut ||
+            _obj_DetectionOperation.HasTimedOut)) {
+      SetState(
+        () => _str_Error = _obj_CameraOperation.HasTimedOut
+            ? 'stability.camera_pending'
+            : 'stability.detection_pending',
+      );
+      return;
+    }
     SetState(() {
       ResetRecognition();
       _str_RecognitionStatus = '정면을 바라봐 주세요.';
@@ -219,7 +245,11 @@ class FaceDetectionController extends ChangeNotifier {
         debugPrint('Camera: $obj_Error\n$obj_StackTrace');
         if (IsOpen) {
           SetState(() {
-            _str_Error = '카메라를 종료하지 못했습니다. 앱을 다시 실행해 주세요.';
+            _str_Error = obj_Error is TimeoutException
+                ? (_obj_CameraOperation.IsPending
+                      ? 'stability.camera_pending'
+                      : 'stability.camera_ready')
+                : '카메라를 종료하지 못했습니다. 앱을 다시 실행해 주세요.';
             _bool_Requested = false;
           });
         }
@@ -237,21 +267,36 @@ class FaceDetectionController extends ChangeNotifier {
       if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
         throw UnsupportedError('Android 휴대폰에서 실행해 주세요.');
       }
-      await _obj_Recognition.Initialize();
-      _bool_Ready = true;
-      await _obj_Camera.StartCamera(
-        ProcessFrame,
-        () => IsOpen && _bool_Active && _bool_Requested,
-      );
+      final int int_CameraGeneration = ++_int_CameraGeneration;
+      bool ValidateActive() =>
+          IsOpen &&
+          _bool_Active &&
+          _bool_Requested &&
+          int_CameraGeneration == _int_CameraGeneration;
+      await _obj_CameraOperation.GetResult(() async {
+        await _obj_Recognition.Initialize();
+        if (!ValidateActive()) return;
+        _bool_Ready = true;
+        await _obj_Camera.StartCamera(ProcessFrame, ValidateActive);
+      }, Timeout: CameraTimeout);
     } catch (obj_Error, obj_StackTrace) {
+      _int_CameraGeneration++;
       debugPrint('Camera initialization: $obj_Error\n$obj_StackTrace');
       SetState(() {
         _bool_Requested = false;
         _str_Error =
-            obj_Error is CameraException &&
-                obj_Error.code == 'CameraAccessDenied'
+            obj_Error is TimeoutException ||
+                obj_Error is OperationPendingException
+            ? (_obj_CameraOperation.IsPending
+                  ? 'stability.camera_pending'
+                  : 'stability.camera_ready')
+            : obj_Error is CameraException &&
+                  obj_Error.code == 'CameraAccessDenied'
             ? '카메라 권한이 필요합니다. 휴대폰 설정에서 이 앱의 카메라 권한을 허용한 뒤 다시 시도해 주세요.'
-            : 'message.could_not_start_the_camera';
+            : DatabaseFailure.GetMessage(
+                obj_Error,
+                'message.could_not_start_the_camera',
+              );
       });
     } finally {
       SetState(() => _bool_Starting = false);
@@ -260,16 +305,45 @@ class FaceDetectionController extends ChangeNotifier {
 
   Future<void> StopCamera() async {
     ResetRecognition();
+    // An expired start owns its controller until initialization/stream setup
+    // finishes. Its active callback then disposes it, without a competing close.
+    if (_obj_CameraOperation.IsPending) return;
     // dispose 전에 미리보기에서 컨트롤러를 분리합니다.
-    final future_Stop = _obj_Camera.StopCamera();
+    final future_Stop = _obj_CameraOperation.GetResult(
+      _obj_Camera.StopCamera,
+      Timeout: CameraTimeout,
+    );
     SetState(() => _obj_Result = null);
     await future_Stop;
+  }
+
+  void SetCameraSettled() {
+    if (IsOpen && _str_Error == 'stability.camera_pending') {
+      SetState(() => _str_Error = 'stability.camera_ready');
+    }
+  }
+
+  void SetDetectionSettled() {
+    if (IsOpen && _str_Error == 'stability.detection_pending') {
+      SetState(() => _str_Error = 'stability.camera_ready');
+    }
+  }
+
+  void SetRecognitionSettled() {
+    if (!IsOpen || !_bool_RecognitionStalled) return;
+    SetState(() {
+      _bool_RecognitionStalled = false;
+      if (_str_RecognitionStatus == 'stability.recognition_pending') {
+        _str_RecognitionStatus = 'stability.recognition_ready';
+      }
+    });
   }
 
   Future<void> ProcessFrame(CameraImage Obj_Image) async {
     final CameraController? obj_Controller = _obj_Controller;
     if (obj_Controller == null ||
         _bool_Processing ||
+        _obj_DetectionOperation.IsPending ||
         (_obj_Registration != null && _bool_Recognizing) ||
         _obj_Feedback.ValidateHolding(_func_GetNow()) ||
         _obj_Confirmation != null ||
@@ -293,11 +367,15 @@ class FaceDetectionController extends ChangeNotifier {
     final int int_Generation = _int_Generation;
     final obj_Orientation = obj_Controller.value.deviceOrientation;
     try {
-      final FaceDetectionResult obj_Result = await _obj_Service.GetFaces(
-        Obj_Image,
-        obj_Controller.description,
-        obj_Orientation,
-      );
+      final FaceDetectionResult obj_Result =
+          await _obj_DetectionOperation.GetResult(
+            () => _obj_Service.GetFaces(
+              Obj_Image,
+              obj_Controller.description,
+              obj_Orientation,
+            ),
+            Timeout: DetectionTimeout,
+          );
       if (_obj_Feedback.ValidateHolding(_func_GetNow())) return;
       if (IsOpen &&
           _bool_Active &&
@@ -339,7 +417,11 @@ class FaceDetectionController extends ChangeNotifier {
           _obj_Confirmation == null &&
           identical(_obj_Controller, obj_Controller)) {
         SetState(() {
-          _str_Error = 'message.face_detection_failed_please_try_again';
+          _str_Error = obj_Error is TimeoutException
+              ? (_obj_DetectionOperation.IsPending
+                    ? 'stability.detection_pending'
+                    : 'stability.camera_ready')
+              : 'message.face_detection_failed_please_try_again';
           _bool_Requested = false;
           _obj_Result = null;
         });
@@ -355,6 +437,7 @@ class FaceDetectionController extends ChangeNotifier {
     if (_bool_Starting) return '카메라를 준비하고 있습니다.';
     if (!_bool_Requested) return '검출 시작을 누르고 카메라를 바라봐 주세요.';
     if (!_bool_Active) return '카메라가 일시 중지되었습니다.';
+    if (_bool_RecognitionStalled) return 'stability.recognition_pending';
     if (_obj_Result == null) return '얼굴을 확인하고 있습니다.';
     final int int_Count = _obj_Result!.Bounds.length;
     if (int_Count == 0) return '얼굴 없음';
@@ -435,11 +518,11 @@ class FaceDetectionController extends ChangeNotifier {
         Points: const [],
       );
       final Map<String, List<double>> dic_Embeddings =
-          await _obj_Recognition.GetEmbeddings(
-            Obj_Image,
-            obj_Result,
-          ).timeout(
-            Duration(seconds: bool_Registering ? (kDebugMode ? 60 : 30) : 10),
+          await _obj_RecognitionOperation.GetResult(
+            () => _obj_Recognition.GetEmbeddings(Obj_Image, obj_Result),
+            Timeout: Duration(
+              seconds: bool_Registering ? (kDebugMode ? 60 : 30) : 10,
+            ),
           );
       if (!IsOpen ||
           !_bool_Active ||
@@ -472,14 +555,21 @@ class FaceDetectionController extends ChangeNotifier {
     } catch (obj_Error, obj_StackTrace) {
       debugPrint('Recognition: ${obj_Error.runtimeType}\n$obj_StackTrace');
       // 시간 초과는 네이티브 추론을 취소하지 않으므로 중복 실행을 막습니다.
-      if (obj_Error is TimeoutException) _bool_RecognitionStalled = true;
+      if (obj_Error is TimeoutException) {
+        _bool_RecognitionStalled = _obj_RecognitionOperation.IsPending;
+      }
       if (IsOpen && int_Generation == _int_Generation) {
         SetState(() {
           _str_RecognitionStatus = obj_Error is TimeoutException
-              ? '얼굴 인식 모델의 응답이 지연되고 있습니다. 앱을 완전히 종료한 뒤 다시 실행해 주세요.'
+              ? (_bool_RecognitionStalled
+                    ? 'stability.recognition_pending'
+                    : 'stability.recognition_ready')
               : obj_Error is StateError
               ? obj_Error.message.toString()
-              : '얼굴 인식 또는 저장에 실패했습니다. 다시 시도해 주세요.';
+              : DatabaseFailure.GetMessage(
+                  obj_Error,
+                  '얼굴 인식 또는 저장에 실패했습니다. 다시 시도해 주세요.',
+                );
           _obj_Registration = null;
           _obj_Enrollment = null;
           _obj_Confirmation = null;
@@ -584,9 +674,16 @@ class FaceDetectionController extends ChangeNotifier {
         obj_Mode,
         dt_Captured,
       );
-      final obj_Latest = await _obj_Attendance.GetLatest(
-        obj_Match.Profile!.UserID,
-      );
+      // A committed record already has the exact time/mode needed for feedback.
+      // Do not turn a later read failure into a reported save failure.
+      final obj_Latest = bool_Created
+          ? AttendanceRecord(
+              UserID: obj_Match.Profile!.UserID,
+              Name: obj_Match.Profile!.Name,
+              Mode: obj_Mode,
+              CapturedAtUTC: dt_Captured.toUtc(),
+            )
+          : await _obj_Attendance.GetLatest(obj_Match.Profile!.UserID);
       try {
         await _obj_Recognition.SetSampleUsage(
           obj_Match.Profile!.UserID,
@@ -618,11 +715,10 @@ class FaceDetectionController extends ChangeNotifier {
         obj_Match.Profile!.UserID,
       );
       if (!IsOpen || int_Generation != _int_Generation) return;
-      final bool bool_CanRecord =
-          (obj_Latest == null
-              ? obj_Mode == AttendanceMode.checkIn
-              : obj_Latest.Mode != obj_Mode &&
-                    !obj_Latest.CapturedAtUTC.isAfter(dt_Captured));
+      final bool bool_CanRecord = (obj_Latest == null
+          ? obj_Mode == AttendanceMode.checkIn
+          : obj_Latest.Mode != obj_Mode &&
+                !obj_Latest.CapturedAtUTC.isAfter(dt_Captured));
       if (!bool_CanRecord) {
         SetState(() {
           _obj_Confirmation = null;
@@ -721,6 +817,8 @@ class FaceDetectionController extends ChangeNotifier {
     QueueCameraUpdate();
     try {
       await _future_CameraOperation;
+      await _obj_CameraOperation.GetSettled();
+      await _obj_Camera.StopCamera();
       try {
         await _obj_Service.Close();
       } finally {

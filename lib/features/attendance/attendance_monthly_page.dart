@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 
 import '../../common/app_language.dart';
+import '../../common/database_failure.dart';
 import '../../common/app_help_icon.dart';
 import '../../common/app_tour.dart';
 
@@ -29,9 +30,8 @@ class AttendanceMonthlyPage extends StatefulWidget {
 class _AttendanceMonthlyPageState extends State<AttendanceMonthlyPage> {
   late List<DateTime> _list_Months;
   late DateTime _dt_Month;
-  List<AttendanceSession> _list_Sessions = [];
-  Map<String, String> _dic_People = {};
-  bool _bool_Loading = true;
+  Map<DateTime, List<AttendanceSummary>> _dic_Summaries = {};
+  bool _bool_Loading = false;
   bool _bool_Exporting = false;
   String? _str_Error;
   NightWorkPeriod _obj_Period = const NightWorkPeriod();
@@ -47,12 +47,7 @@ class _AttendanceMonthlyPageState extends State<AttendanceMonthlyPage> {
   ]);
 
   List<AttendanceSummary> GetSummaries() =>
-      AttendanceSummary.GetSummary(
-            _list_Sessions,
-            _dic_People,
-            _dt_Month,
-            Period: _obj_Period,
-          )
+      (_dic_Summaries[_dt_Month] ?? const <AttendanceSummary>[])
           .where(
             (obj_Summary) => obj_Summary.Name.toLowerCase().contains(
               _str_Name.trim().toLowerCase(),
@@ -138,6 +133,7 @@ class _AttendanceMonthlyPageState extends State<AttendanceMonthlyPage> {
   }
 
   Future<void> GetRecords() async {
+    if (_bool_Loading) return;
     setState(() {
       _bool_Loading = true;
       _str_Error = null;
@@ -146,16 +142,34 @@ class _AttendanceMonthlyPageState extends State<AttendanceMonthlyPage> {
       final obj_Period = await NightWorkPeriod.GetSaved();
       final list_Sessions = await widget.Store.GetSessions();
       final dic_People = await widget.Store.GetPeople();
+      final list_Months = AttendanceSummary.GetMonths(DateTime.now());
+      final obj_Request = (
+        Sessions: list_Sessions,
+        People: dic_People,
+        Months: list_Months,
+        Period: obj_Period,
+      );
+      // Cache the same four months already offered by the screen. Name filters,
+      // rebuilds and Excel export reuse this snapshot until the next refresh.
+      final dic_Summaries = list_Sessions.length < 250
+          ? AttendanceSummary.GetSummaries(obj_Request)
+          : await compute(AttendanceSummary.GetSummaries, obj_Request);
       if (!mounted) return;
       setState(() {
-        _list_Sessions = list_Sessions;
+        _dic_Summaries = dic_Summaries;
         _obj_Period = obj_Period;
-        _dic_People = dic_People;
-        _list_Months = AttendanceSummary.GetMonths(DateTime.now());
+        _list_Months = list_Months;
         if (!_list_Months.contains(_dt_Month)) _dt_Month = _list_Months.first;
       });
-    } catch (_) {
-      if (mounted) setState(() => _str_Error = '월별 내역을 불러오지 못했습니다. 새로고침해 주세요.');
+    } catch (obj_Error) {
+      if (mounted) {
+        setState(
+          () => _str_Error = DatabaseFailure.GetMessage(
+            obj_Error,
+            '월별 내역을 불러오지 못했습니다. 새로고침해 주세요.',
+          ),
+        );
+      }
     } finally {
       if (mounted) setState(() => _bool_Loading = false);
     }

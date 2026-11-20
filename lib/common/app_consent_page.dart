@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import 'app_consent.dart';
 import 'app_language.dart';
+import 'database_failure.dart';
 
 class AppConsentGate extends StatefulWidget {
   const AppConsentGate({super.key, required this.Child, this.Store});
@@ -17,6 +18,7 @@ class _AppConsentGateState extends State<AppConsentGate> {
   bool _bool_Loading = true;
   bool _bool_Accepted = false;
   bool _bool_Error = false;
+  String _str_Error = 'legal.error';
   @override
   void initState() {
     super.initState();
@@ -35,8 +37,13 @@ class _AppConsentGateState extends State<AppConsentGate> {
           () => _bool_Accepted = AppConsentStore.ValidateAccepted(list_Records),
         );
       }
-    } catch (_) {
-      if (mounted) setState(() => _bool_Error = true);
+    } catch (obj_Error) {
+      if (mounted) {
+        setState(() {
+          _bool_Error = true;
+          _str_Error = DatabaseFailure.GetMessage(obj_Error, 'legal.error');
+        });
+      }
     } finally {
       if (mounted) setState(() => _bool_Loading = false);
     }
@@ -54,7 +61,7 @@ class _AppConsentGateState extends State<AppConsentGate> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const AppText('legal.error'),
+                AppText(_str_Error, textAlign: TextAlign.center),
                 FilledButton(
                   onPressed: GetStatus,
                   child: const AppText('pin.retry'),
@@ -87,6 +94,7 @@ class _AppConsentPageState extends State<AppConsentPage> {
   bool _bool_Loading = false;
   bool _bool_Saving = false;
   bool _bool_Error = false;
+  String _str_Error = 'legal.error';
   bool get _bool_ReadOnly => widget.OnAccepted == null;
   @override
   void initState() {
@@ -102,8 +110,13 @@ class _AppConsentPageState extends State<AppConsentPage> {
     try {
       final list_Records = await _obj_Store.GetRecords();
       if (mounted) setState(() => _list_Records = list_Records);
-    } catch (_) {
-      if (mounted) setState(() => _bool_Error = true);
+    } catch (obj_Error) {
+      if (mounted) {
+        setState(() {
+          _bool_Error = true;
+          _str_Error = DatabaseFailure.GetMessage(obj_Error, 'legal.error');
+        });
+      }
     } finally {
       if (mounted) setState(() => _bool_Loading = false);
     }
@@ -135,8 +148,13 @@ class _AppConsentPageState extends State<AppConsentPage> {
         AppLanguage.LocaleValue.value.languageCode,
       );
       if (mounted) await widget.OnAccepted!();
-    } catch (_) {
-      if (mounted) setState(() => _bool_Error = true);
+    } catch (obj_Error) {
+      if (mounted) {
+        setState(() {
+          _bool_Error = true;
+          _str_Error = DatabaseFailure.GetMessage(obj_Error, 'legal.error');
+        });
+      }
     } finally {
       if (mounted) setState(() => _bool_Saving = false);
     }
@@ -201,7 +219,7 @@ class _AppConsentPageState extends State<AppConsentPage> {
                 ),
               ),
             if (_bool_Error) ...[
-              const AppText('legal.error'),
+              AppText(_str_Error),
               if (_bool_ReadOnly)
                 TextButton(
                   onPressed: GetRecords,

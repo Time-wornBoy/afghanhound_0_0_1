@@ -107,8 +107,9 @@ class FaceProfileStore {
     final obj_Database = await _obj_Database.GetDatabase();
     await obj_Database.transaction((obj_Transaction) async {
       await FaceDatabase.SetProfiles(obj_Transaction, List_Profiles);
-      if (Consent != null)
+      if (Consent != null) {
         await EmployeeConsentStore.SetDraft(obj_Transaction, Consent);
+      }
     });
   }
 

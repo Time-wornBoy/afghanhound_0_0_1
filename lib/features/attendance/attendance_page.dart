@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../common/app_language.dart';
+import '../../common/database_failure.dart';
 import '../../common/app_theme.dart';
 import '../../common/app_filter_field.dart';
 import '../../common/app_help_icon.dart';
@@ -172,9 +173,14 @@ class _AttendancePageState extends State<AttendancePage> {
           _dic_People = dic_People;
         });
       }
-    } catch (_) {
+    } catch (obj_Error) {
       if (mounted) {
-        setState(() => _str_Error = '출퇴근 내역을 불러오지 못했습니다. 다시 시도해 주세요.');
+        setState(
+          () => _str_Error = DatabaseFailure.GetMessage(
+            obj_Error,
+            '출퇴근 내역을 불러오지 못했습니다. 다시 시도해 주세요.',
+          ),
+        );
       }
     } finally {
       if (mounted) setState(() => _bool_Loading = false);
