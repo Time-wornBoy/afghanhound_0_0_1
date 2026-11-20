@@ -261,14 +261,17 @@ class _FaceDetectionPageState extends State<FaceDetectionPage>
                         _obj_Capture.IsActive
                     ? CameraPreview(
                         obj_Controller,
-                        child: _obj_Capture.Result == null
+                        child:
+                            _obj_Capture.Result == null ||
+                                _obj_Capture.Enrollment != null
                             ? null
                             : IgnorePointer(
                                 child: CustomPaint(
                                   painter: FaceDetectionPainter(
                                     _obj_Capture.Result!,
                                     Bool_Completed:
-                                        _obj_Capture.Feedback.SuccessMode != null,
+                                        _obj_Capture.Feedback.SuccessMode !=
+                                        null,
                                   ),
                                 ),
                               ),
@@ -395,7 +398,7 @@ class _FaceDetectionPageState extends State<FaceDetectionPage>
                         icon: Icon(
                           _obj_Capture.Registration == null
                               ? Icons.person_add_alt_1
-                              : Icons.person_remove_alt_1,
+                              : Icons.close,
                         ),
                         onPressed:
                             _obj_Capture.IsSaving ||

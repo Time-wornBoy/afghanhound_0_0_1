@@ -148,10 +148,12 @@ class AppSpotlightPainter extends CustomPainter {
     this.Hole,
     this.Oval = false,
     this.ColorValue = Colors.white,
+    this.BackgroundColor,
   });
   final Rect? Hole;
   final bool Oval;
   final Color ColorValue;
+  final Color? BackgroundColor;
   @override
   void paint(Canvas Obj_Canvas, Size Obj_Size) {
     final obj_Path = Path()
@@ -168,7 +170,7 @@ class AppSpotlightPainter extends CustomPainter {
     }
     Obj_Canvas.drawPath(
       obj_Path,
-      Paint()..color = Colors.black.withValues(alpha: .72),
+      Paint()..color = BackgroundColor ?? Colors.black.withValues(alpha: .72),
     );
     if (Hole != null) {
       final obj_Paint = Paint()
@@ -188,5 +190,8 @@ class AppSpotlightPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant AppSpotlightPainter Old) =>
-      Old.Hole != Hole || Old.Oval != Oval || Old.ColorValue != ColorValue;
+      Old.Hole != Hole ||
+      Old.Oval != Oval ||
+      Old.ColorValue != ColorValue ||
+      Old.BackgroundColor != BackgroundColor;
 }

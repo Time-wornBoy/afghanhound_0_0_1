@@ -11,6 +11,10 @@ Opening history or monthly history pauses the camera and enters
 Cancelling PIN returns to the camera without mounting history.
 The face-recognition attendance screen displays a bottom banner; history screens
 do not contain banners. The banner refreshes consent before its first request.
+Failed banner requests retry after 30, 60, then at most every 120 seconds while
+the camera route is active. Backgrounding cancels the retry timer; returning to
+the foreground retries an absent banner. Pending and successful requests are
+not duplicated. Successful banners keep AdMob's configured refresh behavior.
 Refreshing
 or navigating from history to monthly details does not show another interstitial.
 Only Android requests ads; iOS needs its own AdMob IDs.
@@ -19,8 +23,8 @@ Consent is refreshed on entry. Required consent forms are shown before ad
 requests, with a privacy-options entry point when required by UMP. Configure
 applicable messages in the AdMob Privacy & messaging console before release.
 An ad is requested only when UMP permits it. Network preparation times out after
-15 seconds (time spent answering a consent form is excluded). Users can also
-continue immediately using the PIN verification button. Ad failures also proceed
+15 seconds (time spent answering a consent form is excluded). A loaded
+interstitial has a notice with a single watch-ad action. Ad failures proceed
 to PIN verification; late callbacks cannot show an ad after the entry gate closes or its
 route is left. Production delivery still depends on AdMob account/app readiness.
 
@@ -32,3 +36,4 @@ Never use live ads for interactive development testing.
 References:
 - https://developers.google.com/admob/flutter/interstitial
 - https://developers.google.com/admob/flutter/privacy
+- https://developers.google.com/admob/flutter/banner
