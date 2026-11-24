@@ -1,6 +1,7 @@
 {
-  "ads.unavailable": "광고를 표시하지 못했습니다. 연결 상태를 확인한 뒤 다시 시도해 주세요. 광고가 표시되고 닫힌 후에 내역을 볼 수 있습니다.",
+  "ads.unavailable": "광고를 표시하지 못해 다음 단계로 이동합니다.",
   "ads.retry": "광고 다시 불러오기",
+  "ads.reloading": "광고를 다시 불러오고 있습니다.",
   "backup.export": "Export · 근태 데이터 내보내기",
   "backup.import": "Import · 근태 데이터 가져오기",
   "backup.links": "근태 데이터 · 안면인식 연결",

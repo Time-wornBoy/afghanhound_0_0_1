@@ -1,6 +1,7 @@
 {
-  "ads.unavailable": "The ad could not be displayed. Check your connection and try again. Records are available after the ad is shown and closed.",
+  "ads.unavailable": "The ad is unavailable. Continuing to the next step.",
   "ads.retry": "Retry ad",
+  "ads.reloading": "Retrying the ad.",
   "backup.export": "Export attendance data",
   "backup.import": "Import attendance data",
   "backup.links": "Attendance and face connections",

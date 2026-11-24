@@ -129,9 +129,12 @@ void main() {
   }
 
   testWidgets(
-    'Internal report entry cannot build or read records when ad preparation fails',
+    'Internal report entry opens only after two timed out ad attempts',
     (Obj_Tester) async {
       final obj_Original = ConsentInformation.instance;
+      Obj_Tester.binding.handleAppLifecycleStateChanged(
+        AppLifecycleState.resumed,
+      );
       ConsentInformation.instance = TestConsentInformation();
       addTearDown(() => ConsentInformation.instance = obj_Original);
       final obj_Store = EmptyAttendanceStore();
@@ -155,7 +158,10 @@ void main() {
       await Obj_Tester.pump(const Duration(seconds: 15));
       expect(find.byType(AttendanceMonthlyPage), findsNothing);
       expect(obj_Store.Reads, 0);
-      expect(find.text(AppLanguage.GetText('ads.retry')), findsOneWidget);
+      await Obj_Tester.pump(const Duration(seconds: 15));
+      await Obj_Tester.pumpAndSettle();
+      expect(find.byType(AttendanceMonthlyPage), findsOneWidget);
+      expect(obj_Store.Reads, greaterThan(0));
     },
   );
 }

@@ -21,7 +21,7 @@ class AdminWorkspace extends StatefulWidget {
   final AttendanceStore Store;
   final FaceRecognitionService Service;
   final String Initial;
-  // The enclosing camera-entry gate has already shown the initial entry's ad.
+  // The enclosing camera-entry gate already handled the initial ad attempt.
   final bool InitialAdCompleted;
   final bool Function() ValidateAdPlatform;
   @override
