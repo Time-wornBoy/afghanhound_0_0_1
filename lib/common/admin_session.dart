@@ -15,6 +15,7 @@ class AdminSession extends ChangeNotifier with WidgetsBindingObserver {
   bool _bool_Verified = false;
   int _int_Areas = 0;
   int _int_Epoch = 0;
+  _AdminFilePicker? _obj_FilePicker;
   int get Epoch => _int_Epoch;
   bool get IsLocked => _int_Areas > 0 && !_bool_Verified;
   bool get IsVerified => _int_Areas > 0 && _bool_Verified;
@@ -28,6 +29,7 @@ class AdminSession extends ChangeNotifier with WidgetsBindingObserver {
 
   void SetLocked() {
     _obj_Timer?.cancel();
+    _obj_FilePicker = null;
     _bool_Verified = false;
     notifyListeners();
   }
@@ -39,19 +41,78 @@ class AdminSession extends ChangeNotifier with WidgetsBindingObserver {
     }
     if (_int_Areas == 0) {
       _obj_Timer?.cancel();
+      _obj_FilePicker = null;
       _bool_Verified = false;
     }
     // A route can enter/leave during the navigator's build phase.
     WidgetsBinding.instance.addPostFrameCallback((_) => notifyListeners());
   }
 
+  /// Preserve an existing session only for the picker opened by this route.
+  /// The original five-minute deadline continues while the picker is open.
+  Future<T> RunFilePicker<T>(
+    BuildContext Obj_Context,
+    Future<T> Function() func_Picker,
+  ) async {
+    final obj_Route = ModalRoute.of(Obj_Context);
+    if (!IsVerified ||
+        obj_Route?.isCurrent != true ||
+        _obj_FilePicker != null) {
+      return func_Picker();
+    }
+    final obj_Picker = _AdminFilePicker(
+      () => Obj_Context.mounted && obj_Route!.isCurrent,
+    );
+    _obj_FilePicker = obj_Picker;
+    try {
+      return await func_Picker();
+    } finally {
+      obj_Picker.Completed = true;
+      if (identical(_obj_FilePicker, obj_Picker)) {
+        if (!obj_Picker.ValidateOwner()) {
+          _int_Epoch++;
+          SetLocked();
+        } else if (WidgetsBinding.instance.lifecycleState ==
+            AppLifecycleState.resumed) {
+          _obj_FilePicker = null;
+        }
+      }
+    }
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState Obj_State) {
+    final obj_Picker = _obj_FilePicker;
+    if (obj_Picker != null) {
+      if (IsVerified &&
+          obj_Picker.ValidateOwner() &&
+          Obj_State != AppLifecycleState.detached) {
+        if (Obj_State == AppLifecycleState.resumed) {
+          // Returning consumes the exception even if the native result arrives later.
+          if (obj_Picker.Departed || obj_Picker.Completed) {
+            _obj_FilePicker = null;
+          }
+        } else {
+          obj_Picker.Departed = true;
+        }
+        return;
+      }
+      _int_Epoch++;
+      SetLocked();
+      return;
+    }
     if (Obj_State != AppLifecycleState.resumed) {
       _int_Epoch++;
       SetLocked();
     }
   }
+}
+
+class _AdminFilePicker {
+  _AdminFilePicker(this.ValidateOwner);
+  final bool Function() ValidateOwner;
+  bool Departed = false;
+  bool Completed = false;
 }
 
 /// Covers the root navigator, including dialogs and child routes.

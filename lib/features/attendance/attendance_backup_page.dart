@@ -11,14 +11,16 @@ import 'attendance_backup.dart';
 import 'attendance_record.dart';
 
 class AttendanceBackupPage extends StatefulWidget {
-  const AttendanceBackupPage({super.key, required this.Importing});
+  const AttendanceBackupPage({super.key, required this.Importing, this.Store});
   final bool Importing;
+  final AttendanceBackupStore? Store;
   @override
   State<AttendanceBackupPage> createState() => _AttendanceBackupPageState();
 }
 
 class _AttendanceBackupPageState extends State<AttendanceBackupPage> {
-  final AttendanceBackupStore _obj_Store = AttendanceBackupStore();
+  late final AttendanceBackupStore _obj_Store =
+      widget.Store ?? AttendanceBackupStore();
   final TextEditingController _obj_Password = TextEditingController();
   final TextEditingController _obj_Confirmation = TextEditingController();
   PlatformFile? _obj_File;
@@ -62,8 +64,11 @@ class _AttendanceBackupPageState extends State<AttendanceBackupPage> {
       _str_Status = null;
     });
     try {
-      final obj_File = await FilePicker.pickFile(
-        dialogTitle: AppLanguage.GetText('backup.choose_file'),
+      final obj_File = await AdminSession.Instance.RunFilePicker(
+        context,
+        () => FilePicker.pickFile(
+          dialogTitle: AppLanguage.GetText('backup.choose_file'),
+        ),
       );
       if (mounted && obj_File != null) setState(() => _obj_File = obj_File);
     } catch (_) {
@@ -153,16 +158,20 @@ class _AttendanceBackupPageState extends State<AttendanceBackupPage> {
         }
       } else {
         final list_Bytes = await _obj_Store.GetExport(_obj_Password.text);
+        if (!mounted) return;
         ValidateSession(int_Epoch);
         final str_Time = DateTime.now().toUtc().toIso8601String().replaceAll(
           RegExp(r'[:.]'),
           '-',
         );
-        final obj_URI = await FilePicker.saveFile(
-          fileName: 'ddakgeuntwae-$str_Time.ddakbackup',
-          bytes: list_Bytes,
-          mimeType: 'application/octet-stream',
-          dialogTitle: AppLanguage.GetText('backup.export'),
+        final obj_URI = await AdminSession.Instance.RunFilePicker(
+          context,
+          () => FilePicker.saveFile(
+            fileName: 'ddakgeuntwae-$str_Time.ddakbackup',
+            bytes: list_Bytes,
+            mimeType: 'application/octet-stream',
+            dialogTitle: AppLanguage.GetText('backup.export'),
+          ),
         );
         if (mounted && obj_URI != null) {
           setState(() => _str_Status = 'backup.export_done');
