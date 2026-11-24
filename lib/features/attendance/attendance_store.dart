@@ -6,6 +6,7 @@ import '../face_recognition/face_consensus.dart';
 
 import 'attendance_record.dart';
 import 'attendance_time.dart';
+import 'attendance_face_link.dart';
 
 export 'attendance_record.dart';
 
@@ -80,10 +81,15 @@ class AttendanceStore {
         whereArgs: [obj_Profile.UserID],
       );
       if (list_Status.isNotEmpty) return false;
+      final str_AttendanceID = await AttendanceFaceLink.GetAttendanceID(
+        obj_Transaction,
+        obj_Profile.UserID,
+      );
+      if (str_AttendanceID == null) throw StateError('backup.link_required');
       final list_Existing = await obj_Transaction.query(
         'AttendanceEffectiveRecords',
         where: 'UserKey = ?',
-        whereArgs: [obj_Profile.UserID],
+        whereArgs: [str_AttendanceID],
         orderBy: 'EffectiveAtUTC DESC, RecordKey DESC',
         limit: 1,
       );
@@ -100,8 +106,11 @@ class AttendanceStore {
         'SELECT COALESCE(MAX(PairingOrder), 0) + 1 AS NextOrder FROM AttendanceRecords',
       );
       await obj_Transaction.insert('AttendanceRecords', {
-        'UserKey': obj_Profile.UserID,
-        'Name': obj_Profile.Name,
+        'UserKey': str_AttendanceID,
+        'Name':
+            str_AttendanceID != obj_Profile.UserID && list_Existing.isNotEmpty
+            ? list_Existing.first['Name']
+            : obj_Profile.Name,
         'WorkDate': GetWorkDate(dt_Captured),
         'Mode': obj_Mode.name,
         'CapturedAtUTC': dt_Captured.toUtc().millisecondsSinceEpoch,
@@ -156,10 +165,15 @@ class AttendanceStore {
 
   Future<AttendanceRecord?> GetLatest(String Str_UserID) async {
     final obj_Database = await _obj_Database.GetDatabase();
+    final str_AttendanceID = await AttendanceFaceLink.GetAttendanceID(
+      obj_Database,
+      Str_UserID,
+    );
+    if (str_AttendanceID == null) return null;
     final list_Rows = await obj_Database.query(
       'AttendanceEffectiveRecords',
       where: 'UserKey = ?',
-      whereArgs: [Str_UserID],
+      whereArgs: [str_AttendanceID],
       orderBy: 'EffectiveAtUTC DESC, RecordKey DESC',
       limit: 1,
     );
@@ -168,14 +182,21 @@ class AttendanceStore {
 
   Future<Map<String, String>> GetPeople() async {
     final obj_Database = await _obj_Database.GetDatabase();
+    final dic_People = await AttendanceFaceLink.GetPeople(obj_Database);
     final list_Rows = await obj_Database.query(
       'Users',
       columns: ['UserKey', 'Name'],
     );
-    return {
-      for (final dic_Row in list_Rows)
-        dic_Row['UserKey'] as String: dic_Row['Name'] as String,
-    };
+    for (final dic_Row in list_Rows) {
+      final str_ID = await AttendanceFaceLink.GetAttendanceID(
+        obj_Database,
+        dic_Row['UserKey'] as String,
+      );
+      if (str_ID != null) {
+        dic_People.putIfAbsent(str_ID, () => dic_Row['Name'] as String);
+      }
+    }
+    return dic_People;
   }
 
   Future<List<AttendanceSession>> GetSessions() async {
@@ -283,12 +304,16 @@ class AttendanceStore {
     }
     final obj_Database = await _obj_Database.GetDatabase();
     await obj_Database.transaction((obj_Transaction) async {
+      final dic_People = await AttendanceFaceLink.GetPeople(obj_Transaction);
       final list_People = await obj_Transaction.query(
         'Users',
         where: 'UserKey = ?',
         whereArgs: [Str_UserID],
       );
-      if (list_People.isEmpty) throw StateError('manual.person_missing');
+      final str_Name =
+          dic_People[Str_UserID] ??
+          (list_People.isEmpty ? null : list_People.single['Name'] as String);
+      if (str_Name == null) throw StateError('manual.person_missing');
       final list_Existing = ConvertRecords(
         await obj_Transaction.query(
           'AttendanceEffectiveRecords',
@@ -311,7 +336,7 @@ class AttendanceStore {
         set_NewIDs.add(
           await obj_Transaction.insert('AttendanceRecords', {
             'UserKey': Str_UserID,
-            'Name': list_People.single['Name'],
+            'Name': str_Name,
             'WorkDate': GetWorkDate(obj_Entry.value!),
             'Mode': obj_Entry.key.name,
             'CapturedAtUTC': obj_Entry.value!.toUtc().millisecondsSinceEpoch,

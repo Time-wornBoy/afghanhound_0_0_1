@@ -114,7 +114,7 @@ void main() {
     await obj_Database.setVersion(8);
     await obj_Database.close();
     final obj_Reopened = await FaceDatabase().GetDatabase();
-    expect(await obj_Reopened.getVersion(), 10);
+    expect(await obj_Reopened.getVersion(), 11);
     expect((await obj_Reopened.query('Users')).single['Name'], '기존 직원');
     expect(await EmployeeConsentStore().GetAcceptedIDs(), isEmpty);
   });

@@ -7,6 +7,7 @@ import 'face_profile.dart';
 import 'face_database.dart';
 import 'face_model.dart';
 import 'employee_consent.dart';
+import '../attendance/attendance_face_link.dart';
 
 class FaceProfileStore {
   FaceProfileStore({FlutterSecureStorage? Obj_Storage})
@@ -109,6 +110,39 @@ class FaceProfileStore {
       await FaceDatabase.SetProfiles(obj_Transaction, List_Profiles);
       if (Consent != null) {
         await EmployeeConsentStore.SetDraft(obj_Transaction, Consent);
+      }
+    });
+  }
+
+  Future<void> SetNewProfile(
+    FaceProfile Obj_Profile, {
+    EmployeeConsentDraft? Consent,
+    String? AttendanceUserID,
+  }) async {
+    if (Consent != null &&
+        (Consent.UserID != Obj_Profile.UserID ||
+            Consent.Name != Obj_Profile.Name)) {
+      throw StateError('Consent does not match the registered employee');
+    }
+    await Initialize();
+    final obj_Database = await _obj_Database.GetDatabase();
+    await obj_Database.transaction((obj_Transaction) async {
+      final list_Count = await obj_Transaction.rawQuery(
+        'SELECT COUNT(*) AS Count FROM Users',
+      );
+      if ((list_Count.single['Count'] as int) >= 100) {
+        throw StateError('등록 한도는 100명입니다.');
+      }
+      await FaceDatabase.SetProfile(obj_Transaction, Obj_Profile);
+      if (Consent != null) {
+        await EmployeeConsentStore.SetDraft(obj_Transaction, Consent);
+      }
+      if (AttendanceUserID != null) {
+        await AttendanceFaceLink.SetLink(
+          obj_Transaction,
+          AttendanceUserID,
+          Obj_Profile.UserID,
+        );
       }
     });
   }

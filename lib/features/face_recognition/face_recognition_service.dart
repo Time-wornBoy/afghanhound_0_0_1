@@ -15,6 +15,8 @@ import 'face_model.dart';
 import 'face_consensus.dart';
 import 'face_sample_policy.dart';
 import 'employee_consent.dart';
+import 'face_database.dart';
+import '../attendance/attendance_face_link.dart';
 
 class FaceRecognitionService {
   FaceRecognitionService({FaceProfileStore? Obj_Store})
@@ -36,10 +38,17 @@ class FaceRecognitionService {
     bool IncludeInactive = false,
   }) async {
     final set_Accepted = await EmployeeConsentStore().GetAcceptedIDs();
+    final set_Recognizable = IncludeInactive
+        ? null
+        : await AttendanceFaceLink.GetRecognizableIDs(
+            await FaceDatabase().GetDatabase(),
+          );
     return GetProfiles()
         .where(
           (obj_Profile) =>
               (IncludeInactive || obj_Profile.IsActive) &&
+              (set_Recognizable == null ||
+                  set_Recognizable.contains(obj_Profile.UserID)) &&
               set_Accepted.contains(obj_Profile.UserID),
         )
         .toList();
@@ -269,6 +278,7 @@ class FaceRecognitionService {
   Future<void> SetProfile(
     FaceProfile Obj_Profile, {
     EmployeeConsentDraft? Consent,
+    String? AttendanceUserID,
   }) async {
     if (Consent == null) {
       await EmployeeConsentStore().ValidateAccepted(Obj_Profile.UserID);
@@ -286,14 +296,27 @@ class FaceRecognitionService {
       throw StateError('사용자 고유 키가 중복되었습니다. 등록을 다시 시작해 주세요.');
     }
     if (_list_Profiles.length >= 100) throw StateError('등록 한도는 100명입니다.');
+    final set_PreviousFaces = AttendanceUserID == null
+        ? <String>{}
+        : await AttendanceFaceLink.GetAssociatedFaceIDs(
+            await FaceDatabase().GetDatabase(),
+            AttendanceUserID,
+          );
+    final list_Others = list_Consented
+        .where((obj_Profile) => !set_PreviousFaces.contains(obj_Profile.UserID))
+        .toList();
     for (final List<double> list_Sample in Obj_Profile.Embeddings) {
-      ValidateSampleOwner(list_Sample, list_Consented);
+      ValidateSampleOwner(list_Sample, list_Others);
     }
-    ValidateExtraOwner(Obj_Profile, list_Consented);
+    ValidateExtraOwner(Obj_Profile, list_Others);
     _bool_Writing = true;
     try {
       final List<FaceProfile> list_Updated = [..._list_Profiles, Obj_Profile];
-      await _obj_Store.SetProfiles(list_Updated, Consent: Consent);
+      await _obj_Store.SetNewProfile(
+        Obj_Profile,
+        Consent: Consent,
+        AttendanceUserID: AttendanceUserID,
+      );
       _list_Profiles = list_Updated;
     } finally {
       _bool_Writing = false;
@@ -375,22 +398,13 @@ class FaceRecognitionService {
       (obj_Item) => obj_Item.UserID == Str_UserID,
     );
     if (int_Index < 0) throw StateError('등록 대상을 찾을 수 없습니다.');
-    ValidateSampleOwner(
-      list_Embedding,
-      list_Consented
-          .where((obj_Item) => obj_Item.UserID != Str_UserID)
-          .toList(),
-    );
+    final list_Others = await GetOtherOwners(Str_UserID, list_Consented);
+    ValidateSampleOwner(list_Embedding, list_Others);
     final FaceProfile obj_Updated = _list_Profiles[int_Index].SetSample(
       list_Embedding,
       Dic_Extra: Dic_Extra,
     );
-    ValidateExtraOwner(
-      obj_Updated,
-      list_Consented
-          .where((obj_Item) => obj_Item.UserID != Str_UserID)
-          .toList(),
-    );
+    ValidateExtraOwner(obj_Updated, list_Others);
     _bool_Writing = true;
     try {
       final List<FaceProfile> list_Updated = [..._list_Profiles];
@@ -449,9 +463,7 @@ class FaceRecognitionService {
       _list_Profiles[int_Index],
       dic_Embeddings,
     );
-    final list_Others = list_Consented
-        .where((obj_Item) => obj_Item.UserID != Str_UserID)
-        .toList();
+    final list_Others = await GetOtherOwners(Str_UserID, list_Consented);
     final list_Mobile = dic_Embeddings[FaceModel.Mobile.ID]!;
     ValidateSampleOwner(list_Mobile, list_Others);
     ValidateExtraOwner(
@@ -476,6 +488,27 @@ class FaceRecognitionService {
     } finally {
       _bool_Writing = false;
     }
+  }
+
+  Future<List<FaceProfile>> GetOtherOwners(
+    String Str_UserID,
+    List<FaceProfile> list_Profiles,
+  ) async {
+    final obj_Database = await FaceDatabase().GetDatabase();
+    final str_AttendanceID = await AttendanceFaceLink.GetAttendanceID(
+      obj_Database,
+      Str_UserID,
+    );
+    final set_Owners = str_AttendanceID == null
+        ? <String>{}
+        : await AttendanceFaceLink.GetAssociatedFaceIDs(
+            obj_Database,
+            str_AttendanceID,
+          );
+    set_Owners.add(Str_UserID);
+    return list_Profiles
+        .where((obj_Profile) => !set_Owners.contains(obj_Profile.UserID))
+        .toList();
   }
 
   Future<void> DeleteSample(String Str_UserID, int int_SampleIndex) async {

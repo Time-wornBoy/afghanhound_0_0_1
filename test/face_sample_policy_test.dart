@@ -184,7 +184,7 @@ void main() {
         obj_Loaded.Usage.every((obj_Usage) => obj_Usage.Observations == 0),
         isTrue,
       );
-      expect(await (await FaceDatabase().GetDatabase()).getVersion(), 10);
+      expect(await (await FaceDatabase().GetDatabase()).getVersion(), 11);
     },
   );
 }

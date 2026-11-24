@@ -9,11 +9,13 @@ class FaceRegistrationRequest {
     this.Name, {
     this.IsAdditionalSample = false,
     this.Consent,
+    this.AttendanceUserID,
   });
   final String UserID;
   final String Name;
   final bool IsAdditionalSample;
   final EmployeeConsentDraft? Consent;
+  final String? AttendanceUserID;
 
   // 이름과 무관한 128비트 난수 키를 생성하고 기존 키와 충돌을 확인합니다.
   static String GetUserKey(Set<String> Set_ExistingIDs) {

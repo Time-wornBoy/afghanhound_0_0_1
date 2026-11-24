@@ -156,11 +156,9 @@ class _FaceDetectionPageState extends State<FaceDetectionPage>
     if (!mounted) return;
     await _obj_Capture.ResumeCamera(
       bool_Resume || obj_Request != null,
+      Request: obj_Request,
       Status: '정면을 바라봐 주세요.',
     );
-    if (mounted && obj_Request != null) {
-      _obj_Capture.SetAdditionalSample(obj_Request);
-    }
   }
 
   Future<void> ShowAttendance({bool Monthly = false}) async {

@@ -286,7 +286,7 @@ class FaceEnrollmentGuide extends StatelessWidget {
                 Hole: obj_Face,
                 Oval: true,
                 ColorValue: obj_Color,
-                BackgroundColor: const Color(0xEB111A24),
+                BackgroundColor: const Color(0x8C111A24),
               ),
             ),
             GetPanel(obj_Heading, GetHeading(bool_Compact || dbl_Width < 600)),

@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 
 import '../../common/encrypted_database.dart';
+import '../attendance/attendance_face_link.dart';
 
 import 'package:path/path.dart' as path;
 import 'package:sqflite/sqflite.dart';
@@ -21,7 +22,7 @@ class FaceDatabase {
   Future<Database> OpenDatabase() async {
     try {
       final obj_Options = OpenDatabaseOptions(
-        version: 10,
+        version: 11,
         onConfigure: (obj_Database) async {
           await obj_Database.execute('PRAGMA foreign_keys = ON');
         },
@@ -53,6 +54,7 @@ class FaceDatabase {
           await SetConsentSchema(obj_Database);
           await SetEmployeeConsentSchema(obj_Database);
           await SetEditReasonSchema(obj_Database);
+          await AttendanceFaceLink.SetSchema(obj_Database);
         },
         onUpgrade: (obj_Database, int_Previous, int_Current) async {
           if (int_Previous < 2) {
@@ -75,6 +77,9 @@ class FaceDatabase {
           if (int_Previous < 8) await SetConsentSchema(obj_Database);
           if (int_Previous < 9) await SetEmployeeConsentSchema(obj_Database);
           if (int_Previous < 10) await SetEditReasonSchema(obj_Database);
+          if (int_Previous < 11) {
+            await AttendanceFaceLink.SetSchema(obj_Database);
+          }
         },
       );
       final obj_Factory = TestFactory;
@@ -247,41 +252,48 @@ class FaceDatabase {
     // 현재 서비스의 전체 목록 저장 계약을 하나의 트랜잭션 안에서 유지합니다.
     await Obj_Database.delete('Users');
     for (final obj_Profile in list_Profiles) {
-      await Obj_Database.insert('Users', {
+      await SetProfile(Obj_Database, obj_Profile);
+    }
+  }
+
+  static Future<void> SetProfile(
+    DatabaseExecutor Obj_Database,
+    FaceProfile obj_Profile,
+  ) async {
+    await Obj_Database.insert('Users', {
+      'UserKey': obj_Profile.UserID,
+      'Name': obj_Profile.Name,
+    });
+    await Obj_Database.insert('UserStatus', {
+      'UserKey': obj_Profile.UserID,
+      'IsActive': obj_Profile.IsActive ? 1 : 0,
+    });
+    for (
+      int int_Index = 0;
+      int_Index < obj_Profile.Embeddings.length;
+      int_Index++
+    ) {
+      final int int_SampleKey = await Obj_Database.insert('FaceSamples', {
         'UserKey': obj_Profile.UserID,
-        'Name': obj_Profile.Name,
+        'Position': int_Index,
       });
-      await Obj_Database.insert('UserStatus', {
-        'UserKey': obj_Profile.UserID,
-        'IsActive': obj_Profile.IsActive ? 1 : 0,
+      final obj_Usage = obj_Profile.Usage[int_Index];
+      await Obj_Database.insert('FaceSampleUsage', {
+        'SampleKey': int_SampleKey,
+        'Observations': obj_Usage.Observations,
+        'Matches': obj_Usage.Matches,
+        'ScoreTotal': obj_Usage.ScoreTotal,
       });
-      for (
-        int int_Index = 0;
-        int_Index < obj_Profile.Embeddings.length;
-        int_Index++
-      ) {
-        final int int_SampleKey = await Obj_Database.insert('FaceSamples', {
-          'UserKey': obj_Profile.UserID,
-          'Position': int_Index,
-        });
-        final obj_Usage = obj_Profile.Usage[int_Index];
-        await Obj_Database.insert('FaceSampleUsage', {
+      for (final obj_Model in FaceModel.All) {
+        final List<double>? list_Vector = obj_Model == FaceModel.Mobile
+            ? obj_Profile.Embeddings[int_Index]
+            : obj_Profile.ExtraEmbeddings[obj_Model.ID]?[int_Index];
+        if (list_Vector == null) continue;
+        await Obj_Database.insert('FaceEmbeddings', {
           'SampleKey': int_SampleKey,
-          'Observations': obj_Usage.Observations,
-          'Matches': obj_Usage.Matches,
-          'ScoreTotal': obj_Usage.ScoreTotal,
+          'ModelID': obj_Model.ID,
+          'VectorJSON': jsonEncode(list_Vector),
         });
-        for (final obj_Model in FaceModel.All) {
-          final List<double>? list_Vector = obj_Model == FaceModel.Mobile
-              ? obj_Profile.Embeddings[int_Index]
-              : obj_Profile.ExtraEmbeddings[obj_Model.ID]?[int_Index];
-          if (list_Vector == null) continue;
-          await Obj_Database.insert('FaceEmbeddings', {
-            'SampleKey': int_SampleKey,
-            'ModelID': obj_Model.ID,
-            'VectorJSON': jsonEncode(list_Vector),
-          });
-        }
       }
     }
   }

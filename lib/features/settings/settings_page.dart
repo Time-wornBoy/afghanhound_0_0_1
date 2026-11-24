@@ -2,6 +2,8 @@
 import 'package:flutter/material.dart';
 
 import 'night_work_tile.dart';
+import '../attendance/attendance_backup_page.dart';
+import '../attendance/attendance_face_link_page.dart';
 
 import '../../common/app_language.dart';
 import '../../common/admin_pin.dart';
@@ -46,6 +48,39 @@ class SettingsPage extends StatelessWidget {
             children: [
               const ThemeModeTile(),
               const NightWorkTile(),
+              for (final bool bool_Importing in [false, true])
+                ListTile(
+                  leading: Icon(
+                    bool_Importing
+                        ? Icons.file_download_outlined
+                        : Icons.file_upload_outlined,
+                  ),
+                  title: AppText(
+                    bool_Importing ? 'backup.import' : 'backup.export',
+                  ),
+                  onTap: () => Navigator.of(Obj_Context).push<void>(
+                    MaterialPageRoute(
+                      builder: (_) =>
+                          AttendanceBackupPage(Importing: bool_Importing),
+                    ),
+                  ),
+                ),
+              ListTile(
+                leading: const Icon(Icons.link),
+                title: const AppText('backup.links'),
+                onTap: () async {
+                  final obj_Request = await Navigator.of(Obj_Context)
+                      .push<FaceRegistrationRequest>(
+                        MaterialPageRoute(
+                          builder: (_) =>
+                              AttendanceFaceLinkPage(Service: Service),
+                        ),
+                      );
+                  if (Obj_Context.mounted && obj_Request != null) {
+                    Navigator.pop(Obj_Context, obj_Request);
+                  }
+                },
+              ),
               ListTile(
                 leading: const Icon(Icons.fact_check_outlined),
                 title: const AppText('employeeconsent.history'),

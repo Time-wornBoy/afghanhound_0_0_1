@@ -225,6 +225,9 @@ class FaceDetectionController extends ChangeNotifier {
       _bool_DialogOpen = false;
       _bool_Requested = Bool_Resume || Request != null;
       _obj_Registration = Request;
+      _obj_Enrollment = Request != null && !Request.IsAdditionalSample
+          ? FaceEnrollment(FrameInterval: DetectionInterval)
+          : null;
       _str_RecognitionStatus =
           Status ?? '${_obj_AttendanceMode.Label} 모드입니다. 정면을 바라봐 주세요.';
     });
@@ -472,9 +475,21 @@ class FaceDetectionController extends ChangeNotifier {
         return;
       }
       if (_obj_Registration == null && list_ConsentedProfiles.isEmpty) {
+        final list_Registered = await _obj_Recognition.GetRecognitionProfiles(
+          IncludeInactive: true,
+        );
+        if (!IsOpen ||
+            int_Generation != _int_Generation ||
+            !_bool_Active ||
+            !_bool_Requested ||
+            _bool_DialogOpen) {
+          return;
+        }
         SetState(
           () => _str_RecognitionStatus = AppLanguage.GetText(
-            'employeeconsent.no_recognition',
+            list_Registered.any((obj_Profile) => obj_Profile.IsActive)
+                ? 'backup.link_required'
+                : 'employeeconsent.no_recognition',
           ),
         );
         return;
@@ -635,6 +650,7 @@ class FaceDetectionController extends ChangeNotifier {
           Obj_Registration.Name,
         ),
         Consent: Obj_Registration.Consent,
+        AttendanceUserID: Obj_Registration.AttendanceUserID,
       );
     }
     if (!IsOpen) return;

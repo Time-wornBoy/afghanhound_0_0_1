@@ -169,6 +169,7 @@ class TestCaptureRecognition extends FaceRecognitionService {
   Completer<void>? _obj_InitializeGate;
   int _int_Initializations = 0;
   FaceProfile? _obj_SavedProfile;
+  String? _str_AttendanceUserID;
 
   @override
   Future<void> Initialize() async {
@@ -205,7 +206,12 @@ class TestCaptureRecognition extends FaceRecognitionService {
   Future<void> SetProfile(
     FaceProfile Obj_Profile, {
     EmployeeConsentDraft? Consent,
-  }) async => _obj_SavedProfile = Obj_Profile;
+    String? AttendanceUserID,
+  }) async {
+    _obj_SavedProfile = Obj_Profile;
+    _str_AttendanceUserID = AttendanceUserID;
+  }
+
   @override
   Future<void> SetSample(
     String Str_UserID,
@@ -503,6 +509,36 @@ void main() {
       expect(obj_Fixture.Attendance._int_Saves, 0);
     },
   );
+
+  test('Returning from attendance linking enrolls a separate face and forwards the association', () async {
+    final obj_Fixture = CaptureFixture();
+    addTearDown(obj_Fixture.Close);
+    obj_Fixture.Recognition._list_Profiles = [];
+    await obj_Fixture.Start();
+    await obj_Fixture.Controller.PauseCamera();
+    await obj_Fixture.Controller.ResumeCamera(
+      true,
+      Request: const FaceRegistrationRequest(
+        'fresh-face',
+        '복원 직원',
+        AttendanceUserID: 'imported-person',
+      ),
+    );
+    expect(obj_Fixture.Controller.Enrollment, isNotNull);
+    for (final dbl_Yaw in [0.0, 8.0, -8.0]) {
+      obj_Fixture.Detection._dbl_Yaw = dbl_Yaw;
+      for (int int_Frame = 0; int_Frame < 3; int_Frame++) {
+        await obj_Fixture.Process();
+        obj_Fixture.Now = obj_Fixture.Now.add(
+          const Duration(milliseconds: 500),
+        );
+      }
+    }
+    expect(obj_Fixture.Recognition._obj_SavedProfile!.UserID, 'fresh-face');
+    expect(obj_Fixture.Recognition._str_AttendanceUserID, 'imported-person');
+    expect(obj_Fixture.Attendance._int_Saves, 0);
+    expect(obj_Fixture.Completions, ['복원 직원님 등록 완료']);
+  });
 
   test(
     'Pending enrollment inference pauses detection and advances on completion',

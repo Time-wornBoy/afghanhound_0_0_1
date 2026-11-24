@@ -162,7 +162,7 @@ void main() {
       }
       expect((await obj_Database.query('AttendanceRecords')).length, 1200);
       expect((await obj_Database.query('AttendanceEdits')).length, 2);
-      expect(await obj_Database.getVersion(), 10);
+      expect(await obj_Database.getVersion(), 11);
     },
   );
 }
