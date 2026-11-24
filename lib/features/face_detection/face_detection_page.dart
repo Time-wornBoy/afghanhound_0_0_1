@@ -177,6 +177,7 @@ class _FaceDetectionPageState extends State<FaceDetectionPage>
                 Store: _obj_Capture.Attendance,
                 Service: _obj_Capture.RecognitionService,
                 Initial: Monthly ? 'monthly' : 'history',
+                InitialAdCompleted: true,
               ),
             ),
           ),

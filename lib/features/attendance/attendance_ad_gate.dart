@@ -9,7 +9,7 @@ import 'package:google_mobile_ads/google_mobile_ads.dart';
 import '../../common/app_language.dart';
 import '../../common/admin_session.dart';
 
-/// Requests an ad only while entering history, never from the camera screen.
+/// Every entry into attendance/monthly records waits for a displayed ad to close.
 class AttendanceAdGate extends StatefulWidget {
   const AttendanceAdGate({
     super.key,
@@ -17,11 +17,24 @@ class AttendanceAdGate extends StatefulWidget {
     this.Title = 'message.attendance_history',
     this.ValidatePlatform = ValidateAndroid,
     this.ValidateAccess,
+    this.LoadAd = LoadInterstitial,
   });
   final Widget Child;
   final String Title;
   final bool Function() ValidatePlatform;
   final Future<bool> Function(BuildContext)? ValidateAccess;
+  final Future<void> Function(InterstitialAdLoadCallback) LoadAd;
+
+  static Future<void> LoadInterstitial(
+    InterstitialAdLoadCallback Obj_Callback,
+  ) async {
+    await MobileAds.instance.initialize();
+    await InterstitialAd.load(
+      adUnitId: GetAdUnitID(),
+      request: const AdRequest(),
+      adLoadCallback: Obj_Callback,
+    );
+  }
 
   static Future<bool> ShowNotice(BuildContext Obj_Context) async =>
       await showDialog<bool>(
@@ -57,12 +70,18 @@ class _AttendanceAdGateState extends State<AttendanceAdGate> {
   bool _bool_Opening = true;
   bool _bool_Verifying = false;
   bool _bool_PrivacyRequired = false;
+  bool _bool_Loading = false;
+  bool _bool_Displayed = false;
+  String? _str_Error;
+  int _int_Attempt = 0;
   Timer? _obj_Timeout;
   InterstitialAd? _obj_Ad;
 
-  bool ValidateActive() =>
-      mounted &&
-      _bool_Opening &&
+  bool ValidatePending(int Int_Attempt) =>
+      mounted && _bool_Opening && _bool_Loading && Int_Attempt == _int_Attempt;
+
+  bool ValidateActive(int Int_Attempt) =>
+      ValidatePending(Int_Attempt) &&
       ModalRoute.of(context)?.isCurrent == true &&
       WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
 
@@ -76,6 +95,7 @@ class _AttendanceAdGateState extends State<AttendanceAdGate> {
     _obj_Timeout?.cancel();
     if (!mounted || !_bool_Opening) return;
     setState(() {
+      _bool_Loading = false;
       _bool_Opening = false;
       _bool_Verifying = widget.ValidateAccess != null;
     });
@@ -104,73 +124,97 @@ class _AttendanceAdGateState extends State<AttendanceAdGate> {
     debugPrint('[AttendanceAds] $Str_Message');
   }
 
-  void SetDeadline() {
+  void SetFailure(int Int_Attempt) {
+    if (!ValidatePending(Int_Attempt)) return;
+    _obj_Timeout?.cancel();
+    _obj_Ad?.dispose();
+    _obj_Ad = null;
+    setState(() {
+      _bool_Loading = false;
+      _bool_Displayed = false;
+      _str_Error = 'ads.unavailable';
+    });
+  }
+
+  void SetDeadline(int Int_Attempt) {
     _obj_Timeout?.cancel();
     _obj_Timeout = Timer(const Duration(seconds: 15), () {
-      SetLog('Entry preparation timed out; continuing to history.');
-      SetFinish();
+      SetLog('Entry preparation timed out; records remain locked.');
+      SetFailure(Int_Attempt);
     });
   }
 
   void SetStart() {
-    if (!mounted) return;
+    if (!mounted || !_bool_Opening || _bool_Loading) return;
+    final int int_Attempt = ++_int_Attempt;
+    setState(() {
+      _bool_Loading = true;
+      _bool_Displayed = false;
+      _str_Error = null;
+    });
     if (!widget.ValidatePlatform()) {
       SetFinish();
       return;
     }
-    SetDeadline();
+    SetDeadline(int_Attempt);
     SetLog('Starting consent update. Test ads: ${!kReleaseMode}');
     try {
       ConsentInformation.instance.requestConsentInfoUpdate(
         ConsentRequestParameters(),
-        () => SetConsent(),
+        () => SetConsent(int_Attempt),
         (obj_Error) {
           SetLog(
             'Consent update failed: ${obj_Error.errorCode}: ${obj_Error.message}',
           );
-          SetLoad();
+          if (ValidatePending(int_Attempt)) SetLoad(int_Attempt);
         },
       );
     } catch (obj_Error) {
       SetLog('Consent update exception: $obj_Error');
-      SetFinish();
+      SetFailure(int_Attempt);
     }
   }
 
-  Future<void> SetConsent() async {
+  Future<void> SetConsent(int Int_Attempt) async {
     try {
+      if (!ValidatePending(Int_Attempt)) return;
       final obj_Status = await ConsentInformation.instance.getConsentStatus();
-      if (!ValidateActive()) return;
+      if (!ValidateActive(Int_Attempt)) {
+        SetFailure(Int_Attempt);
+        return;
+      }
       if (obj_Status != ConsentStatus.required) {
-        await SetLoad();
+        await SetLoad(Int_Attempt);
         return;
       }
       ConsentForm.loadConsentForm((obj_Form) {
-        if (!ValidateActive()) {
+        if (!ValidateActive(Int_Attempt)) {
           obj_Form.dispose();
+          SetFailure(Int_Attempt);
           return;
         }
         _obj_Timeout?.cancel();
         obj_Form.show((_) {
           obj_Form.dispose();
-          if (!ValidateActive()) {
-            SetFinish();
+          if (!ValidateActive(Int_Attempt)) {
+            SetFailure(Int_Attempt);
             return;
           }
-          SetDeadline();
-          SetLoad();
+          SetDeadline(Int_Attempt);
+          SetLoad(Int_Attempt);
         });
-      }, (_) => SetLoad());
+      }, (_) => SetLoad(Int_Attempt));
     } catch (_) {
-      SetFinish();
+      SetFailure(Int_Attempt);
     }
   }
 
-  Future<void> SetLoad() async {
+  Future<void> SetLoad(int Int_Attempt) async {
     try {
+      if (!ValidatePending(Int_Attempt)) return;
       final obj_Privacy = await ConsentInformation.instance
           .getPrivacyOptionsRequirementStatus();
-      if (mounted) {
+      if (ValidatePending(Int_Attempt)) {
         setState(
           () => _bool_PrivacyRequired =
               obj_Privacy == PrivacyOptionsRequirementStatus.required,
@@ -178,57 +222,69 @@ class _AttendanceAdGateState extends State<AttendanceAdGate> {
       }
       final bool_CanRequest = await ConsentInformation.instance.canRequestAds();
       SetLog(
-        'Consent permits ads: $bool_CanRequest; entry active: ${ValidateActive()}',
+        'Consent permits ads: $bool_CanRequest; entry active: ${ValidateActive(Int_Attempt)}',
       );
-      if (!bool_CanRequest || !ValidateActive()) {
-        SetFinish();
+      if (!bool_CanRequest || !ValidateActive(Int_Attempt)) {
+        SetFailure(Int_Attempt);
         return;
       }
-      await MobileAds.instance.initialize();
-      if (!ValidateActive()) return;
       SetLog('Loading interstitial.');
-      await InterstitialAd.load(
-        adUnitId: AttendanceAdGate.GetAdUnitID(),
-        request: const AdRequest(),
-        adLoadCallback: InterstitialAdLoadCallback(
+      await widget.LoadAd(
+        InterstitialAdLoadCallback(
           onAdLoaded: (obj_Ad) async {
-            SetLog('Interstitial loaded; entry active: ${ValidateActive()}');
-            if (!ValidateActive()) {
+            SetLog(
+              'Interstitial loaded; entry active: ${ValidateActive(Int_Attempt)}',
+            );
+            if (!ValidateActive(Int_Attempt)) {
               obj_Ad.dispose();
-              SetFinish();
+              SetFailure(Int_Attempt);
               return;
             }
             _obj_Timeout?.cancel();
             _obj_Ad = obj_Ad;
             obj_Ad.fullScreenContentCallback = FullScreenContentCallback(
-              onAdShowedFullScreenContent: (_) =>
-                  SetLog('Interstitial displayed.'),
-              onAdDismissedFullScreenContent: (_) => SetDisposeAd(),
+              onAdShowedFullScreenContent: (_) {
+                if (!ValidatePending(Int_Attempt)) return;
+                _bool_Displayed = true;
+                _obj_Timeout?.cancel();
+                SetLog('Interstitial displayed.');
+              },
+              onAdDismissedFullScreenContent: (_) => SetDisposeAd(Int_Attempt),
               onAdFailedToShowFullScreenContent: (_, obj_Error) {
                 SetLog('Display failed: $obj_Error');
-                SetDisposeAd();
+                SetFailure(Int_Attempt);
               },
             );
-            final bool_Watch = await AttendanceAdGate.ShowNotice(context);
-            if (!bool_Watch || !ValidateActive()) {
-              SetDisposeAd();
-              return;
+            try {
+              final bool_Watch = await AttendanceAdGate.ShowNotice(context);
+              if (!bool_Watch || !ValidateActive(Int_Attempt)) {
+                SetFailure(Int_Attempt);
+                return;
+              }
+              SetDeadline(Int_Attempt);
+              await obj_Ad.show();
+            } catch (_) {
+              SetFailure(Int_Attempt);
             }
-            obj_Ad.show().catchError((Object obj_Error) => SetDisposeAd());
           },
           onAdFailedToLoad: (obj_Error) {
             SetLog('Load failed: $obj_Error');
-            SetFinish();
+            SetFailure(Int_Attempt);
           },
         ),
       );
     } catch (obj_Error) {
       SetLog('Ad initialization/load exception: $obj_Error');
-      SetDisposeAd();
+      SetFailure(Int_Attempt);
     }
   }
 
-  void SetDisposeAd() {
+  void SetDisposeAd(int Int_Attempt) {
+    if (!ValidatePending(Int_Attempt)) return;
+    if (!_bool_Displayed) {
+      SetFailure(Int_Attempt);
+      return;
+    }
     _obj_Ad?.dispose();
     _obj_Ad = null;
     SetFinish();
@@ -238,7 +294,7 @@ class _AttendanceAdGateState extends State<AttendanceAdGate> {
     try {
       await ConsentForm.showPrivacyOptionsForm((_) {});
     } catch (_) {
-      // Consent SDK errors must not prevent viewing attendance records.
+      // Keep the retry screen; privacy form errors never unlock the records.
     }
   }
 
@@ -255,13 +311,31 @@ class _AttendanceAdGateState extends State<AttendanceAdGate> {
       return Scaffold(
         appBar: AppBar(title: AppText(widget.Title)),
         body: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const CircularProgressIndicator(),
-              const SizedBox(height: 24),
-              if (_bool_Opening) const AppText('ads.loading'),
-            ],
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (_str_Error == null) const CircularProgressIndicator(),
+                const SizedBox(height: 24),
+                if (_str_Error != null) ...[
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    child: AppText(_str_Error!, textAlign: TextAlign.center),
+                  ),
+                  const SizedBox(height: 16),
+                  FilledButton(
+                    onPressed: SetStart,
+                    child: const AppText('ads.retry'),
+                  ),
+                  if (_bool_PrivacyRequired)
+                    TextButton(
+                      onPressed: ShowPrivacy,
+                      child: const AppText('ads.privacy_options'),
+                    ),
+                ] else if (_bool_Opening)
+                  const AppText('ads.loading'),
+              ],
+            ),
           ),
         ),
       );

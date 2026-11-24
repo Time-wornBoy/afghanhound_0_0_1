@@ -15,8 +15,10 @@ Failed banner requests retry after 30, 60, then at most every 120 seconds while
 the camera route is active. Backgrounding cancels the retry timer; returning to
 the foreground retries an absent banner. Pending and successful requests are
 not duplicated. Successful banners keep AdMob's configured refresh behavior.
-Refreshing
-or navigating from history to monthly details does not show another interstitial.
+Switching from settings to either report, switching between the two reports,
+or revisiting a report starts a new interstitial gate in AdminWorkspace.
+The camera route marks only its first entry as already gated to avoid showing
+the same entry's ad twice. Refreshing or filtering within a report is not a new entry.
 Only Android requests ads; iOS needs its own AdMob IDs.
 
 Consent is refreshed on entry. Required consent forms are shown before ad
@@ -24,14 +26,22 @@ requests, with a privacy-options entry point when required by UMP. Configure
 applicable messages in the AdMob Privacy & messaging console before release.
 An ad is requested only when UMP permits it. Network preparation times out after
 15 seconds (time spent answering a consent form is excluded). A loaded
-interstitial has a notice with a single watch-ad action. Ad failures proceed
-to PIN verification; late callbacks cannot show an ad after the entry gate closes or its
-route is left. Production delivery still depends on AdMob account/app readiness.
+interstitial has a notice with a single watch-ad action. Records remain locked
+on consent unavailability, timeout, loading failure or display failure; the user
+can retry or return using back navigation. Only an ad that emitted both displayed
+and dismissed callbacks completes the gate. Retry attempts have separate IDs so
+late callbacks cannot complete a later attempt. Existing administrator session
+protection continues to apply. Production delivery still depends on AdMob account/app readiness.
 
 Device verification: open history and monthly history, close the test ad, then
 verify camera recognition resumes only after leaving history. Also check offline
-entry, back navigation during loading, and background/foreground transitions.
+entry (must stay locked), settings-to-report navigation in both directions,
+report-to-report navigation in both directions, back navigation during loading,
+and background/foreground transitions.
 Never use live ads for interactive development testing.
+
+2026-11-24: 27 targeted navigation/ad/PIN/localization tests passed. Tests simulate
+SDK callbacks; live Android ad delivery has not been rechecked for this change.
 
 References:
 - https://developers.google.com/admob/flutter/interstitial
