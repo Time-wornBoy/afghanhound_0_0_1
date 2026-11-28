@@ -2,6 +2,8 @@
 
 설정에서 Export, Import, 근태 데이터 · 안면인식 연결을 각각 엽니다.
 
+구현: [AttendanceBackupCodec / AttendanceBackupStore](../lib/features/attendance/attendance_backup.dart), [AttendanceFaceLink](../lib/features/attendance/attendance_face_link.dart), [백업 화면](../lib/features/attendance/attendance_backup_page.dart).
+
 ## 백업 범위와 암호화
 
 - `.ddakbackup`에는 전체 AttendanceRecords와 AttendanceEdits만 포함합니다. 직원 구분용 원래 UserKey와 당시 이름을 함께 보존합니다.
@@ -36,6 +38,6 @@ DB 스키마 11의 AttendanceFaceLinks는 AttendanceUserKey, FaceUserKey, 변경
 
 자동 테스트는 실제 두 Android 기기의 파일 선택·저장·새 카메라 인식 정확도를 보장하지 않습니다. 배포 전 임시 데이터로 기기 간 Export → Import → 연결/신규 얼굴 등록 → 출퇴근 → 연결 복원과 Import 되돌리기를 확인해야 합니다.
 
-2026-11-24: 전체 자동 테스트 199개 통과, Android ARM64 debug APK 빌드 통과. 실제 기기 간 이동·카메라 검증은 미실시입니다.
+현재 자동 테스트 결과와 미확인 범위는 [테스트 안내](testing.md)에 정리합니다. 이 문서의 구현 설명을 기기 간 이동·실제 얼굴 재인식 검증 결과로 해석하지 않습니다.
 
-암호화 API: https://pub.dev/documentation/cryptography/latest/cryptography/AesGcm-class.html
+암호화 API: [AesGcm](https://pub.dev/documentation/cryptography/latest/cryptography/AesGcm-class.html).

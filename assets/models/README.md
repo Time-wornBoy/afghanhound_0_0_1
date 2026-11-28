@@ -1,4 +1,22 @@
-# MobileFaceNet
+# 얼굴인식 모델 설치와 출처
+
+대용량 모델 바이너리는 Git에서 제외합니다. 소스를 내려받은 뒤 아래 세 파일을 별도로 준비해야 앱의 에셋 빌드와 테스트를 실행할 수 있습니다. 모델은 앱이 사용하는 파일명과 형식으로 배치해야 하며, 다른 버전으로 교체할 때는 전처리와 저장된 특징값의 호환성도 검토해야 합니다.
+
+## 설치
+
+1. 아래 MobileFaceNet·CavaFace의 다운로드 ZIP에서 float TFLite 모델을 추출하고 각각 `assets/models/mobile_facenet.tflite`, `assets/models/cavaface.tflite`로 배치합니다.
+2. OpenCV Zoo의 SFace 모델 `face_recognition_sface_2021dec.onnx`를 내려받아 `assets/models/sface.onnx`로 배치합니다. Git LFS 포인터 텍스트가 아니라 실제 ONNX 바이너리인지 크기와 해시를 확인합니다.
+3. 다음 명령으로 **압축을 푼 모델 파일**의 SHA-256을 아래 값과 대조합니다. 해시는 ZIP 파일의 해시가 아닙니다.
+
+```powershell
+Get-FileHash -Algorithm SHA256 assets/models/mobile_facenet.tflite
+Get-FileHash -Algorithm SHA256 assets/models/cavaface.tflite
+Get-FileHash -Algorithm SHA256 assets/models/sface.onnx
+```
+
+확인한 파일 크기는 각각 3,988,392 / 262,099,184 / 38,696,353바이트입니다. 2026-11-28 문서 정리 시 로컬 파일 세 개의 해시가 아래 기록과 일치함을 확인했습니다. 출처·고지 파일을 함께 보관하며, 실제 모델을 저장소에 추가하지 않습니다.
+
+## MobileFaceNet
 
 - Publisher: Qualcomm AI Hub, based on foamliu/MobileFaceNet.
 - Model release: v0.65.0, float TFLite, unmodified.
@@ -19,7 +37,8 @@ The image is rotated upright before alignment and is NOT selfie-mirrored for inf
 The initial cosine threshold (0.70) and runner-up margin (0.08) are deliberately
 provisional app settings, not measured accuracy or vendor-recommended thresholds.
 Calibrate using consenting users' same-person and different-person samples on
-the target phone. This prototype does not implement liveness or attendance writes.
+the target phone. Liveness is not implemented. Attendance writes are handled by
+the app's consensus and attendance layers; see [recognition flow](../../docs/face_recognition.md).
 
 ## CavaFace
 

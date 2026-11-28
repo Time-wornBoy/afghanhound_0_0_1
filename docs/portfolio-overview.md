@@ -1,141 +1,77 @@
-# 딱근퇴 — 얼굴인식 출퇴근 체커
+# 설계 개요
 
-> 얼굴 한번, 출퇴근 딱.
+딱근퇴는 공용 Android 기기의 얼굴인식 출퇴근 흐름과 관리자 근태 업무를 한 앱에 구성한 프로젝트입니다. 핵심 데이터는 기기에 저장하고, 외부 업무 서버 없이 등록·인식·기록·조회·백업을 처리합니다.
 
-Android 단말의 카메라와 기기 내 얼굴인식 모델을 이용해 출퇴근을 기록하고, 관리자가 근태 조회·수정·Excel 내보내기까지 처리하는 Flutter 애플리케이션입니다. 얼굴 식별과 근태 저장은 단말에서 처리하며, 광고 기능은 별도의 네트워크 연결을 사용합니다.
+기능과 실행 방법은 [README](../README.md), 실행 결과는 [테스트 안내](testing.md)에 정리합니다. 이 문서는 현재 코드에서 확인한 설계 판단을 설명합니다.
 
-작성일: 2026-11-13 · 기준: 현재 작업 트리 · 앱 버전: 1.0.0+10 · 문서 상태: 포트폴리오 초안
+## 구성과 데이터 흐름
 
-## 1. 프로젝트 배경과 목표
+```mermaid
+flowchart TD
+    Camera[Android 카메라] --> Detection[ML Kit 얼굴 검출]
+    Detection --> Alignment[랜드마크 정렬과 모델별 전처리]
+    Alignment --> TFLite[MobileFaceNet · CavaFace / TFLite]
+    Alignment --> Native[SFace / Kotlin · ONNX Runtime]
+    TFLite --> Consensus[모델별 후보 비교와 합의]
+    Native --> Consensus
+    Consensus --> Attendance[출퇴근 기록 조건 검사]
+    Attendance --> Database[(SQLCipher DB)]
+    Admin[관리자 화면 / PIN · 세션] --> Database
+    Database --> Excel[Excel 조회 자료]
+    Database --> Backup[암호화 근태 백업]
+```
 
-직원이 공용 Android 단말에서 얼굴로 출퇴근을 기록하고, 관리자가 같은 앱에서 누락 기록을 보완하고 근무 내역을 관리하는 사용 흐름을 구현했습니다.
+광고는 별도 네트워크 흐름입니다. 직원 이름·얼굴 특징값·근태 기록을 광고 요청에 직접 넣지 않습니다.
 
-설계의 핵심 목표는 다음과 같습니다.
+## 1. 서로 다른 모델 결과를 업무 규칙으로 연결
 
-- **기기 내 처리:** 얼굴인식 API 서버를 별도로 운영하지 않고 로컬 추론과 저장으로 핵심 기능을 구성합니다.
-- **보수적인 자동 기록:** 모델 간 결과 충돌이나 애매한 식별을 자동 출퇴근 기록으로 연결하지 않습니다.
-- **수정 가능한 근태와 원본 보존:** 관리자의 보정 기능을 제공하면서 원본 시각과 변경 이력을 분리합니다.
-- **공용 단말의 접근 제어:** 직원의 출퇴근 흐름과 관리자의 조회·수정 권한을 구분합니다.
+각 모델은 자체 특징 공간과 임계값으로 후보를 계산합니다. 모델별 1위 점수와 다른 직원인 2위 후보와의 차이를 확인하고, 결과를 네 상태로 나눕니다.
 
-대상은 공용 단말 기반 근태 관리가 필요한 사업장입니다. 지원 인원과 저가형 태블릿에서의 처리 성능은 실측 후 확정해야 합니다.
+- `accepted`: 충돌 없이 두 모델 이상이 같은 직원을 지목합니다.
+- `confirm`: 한 모델만 지목하여 본인 확인과 샘플 보완을 요청합니다.
+- `conflict`: 서로 다른 직원이나 모호한 후보가 있어 자동 기록을 보류합니다.
+- `unknown`: 일치 후보가 없습니다.
 
-## 2. 구현 범위
+2 대 1로 후보가 갈리는 경우도 자동 승인하지 않습니다. 저장 계층은 `accepted`, 활성 상태와 2표 이상 조건을 다시 확인합니다. 단일 모델 확인은 특징값 보완이며 그 자체로 출퇴근 기록을 만들지 않습니다.
 
-### 직원 등록과 얼굴인식
+근거: [FaceConsensus](../lib/features/face_recognition/face_consensus.dart), [FaceSamplePolicy](../lib/features/face_recognition/face_sample_policy.dart), [AttendanceStore](../lib/features/attendance/attendance_store.dart).
 
-- 정면·좌우 자세 유지에 따른 단계별 얼굴 등록 안내와 자동 촬영.
-- 직원별 최대 5개 얼굴 샘플 관리, 샘플 추가·삭제 및 직원 사용 중지·재활성화.
-- Google ML Kit 얼굴 검출과 랜드마크 기반 정렬.
-- MobileFaceNet·CavaFace·SFace의 특징 벡터 추출과 모델별 유사도 비교.
-- 모델 합의, 단일 모델 확인, 충돌, 미인식의 판정 분리.
+## 2. Flutter UI와 네이티브 추론 분리
 
-### 출퇴근 및 관리자 업무
+카메라 수명주기, 얼굴 등록 단계, 추론과 최종 판정을 나누었습니다. TFLite 추론은 Dart의 `compute`를 사용하고, SFace는 MethodChannel을 통해 Kotlin의 ONNX Runtime으로 실행합니다. 네이티브 추론은 전용 단일 작업 스레드를 사용합니다.
 
-- 출근·퇴근 모드 선택과 얼굴인식 결과에 따른 자동 기록.
-- 최신 기록을 기준으로 연속 출근·연속 퇴근 및 역순 시각 입력 방지.
-- 근태 내역 조회, 월별 조회, 검색·필터, 근무시간 집계와 Excel 내보내기.
-- 관리자 수동 출퇴근 등록과 기존 기록의 시각 수정.
-- 원본 시각, 변경 전후 시각, 수정 시각과 사유를 다루는 이력 구조.
-- 한국어·영어, 밝은·어두운 테마, 화면별 사용 안내.
+검출 컨트롤러는 화면 이동·앱 비활성화와 카메라 재시작을 처리하고, 세대 값을 이용해 이전 작업의 결과가 새 화면 상태에 반영되지 않도록 검사합니다. 카메라를 사용하지 않는 판정·등록 정책은 일반 테스트에서 검증합니다.
 
-### 데이터 보호와 운영 기능
+근거: [FaceDetectionController](../lib/features/face_detection/face_detection_controller.dart), [FaceCameraSession](../lib/features/face_detection/face_camera_session.dart), [FaceRecognitionService](../lib/features/face_recognition/face_recognition_service.dart), [MainActivity](../android/app/src/main/kotlin/com/example/afghanhound_0_0_1/MainActivity.kt).
 
-- 관리자 PIN, 인증 세션 만료와 앱 비활성화 시 잠금.
-- PIN 연속 실패에 따른 대기 시간 증가와 실패 상태 보존.
-- SQLCipher 암호화 DB와 보안 저장소를 이용한 DB 키 관리.
-- 기존 평문 DB의 데이터 검증을 포함한 암호화 전환.
-- 앱 이용 동의 및 직원 얼굴정보 동의·철회 처리.
-- AdMob 배너·전면 광고와 광고 요청 전 동의 확인. 근태 내역 진입 시 광고가 실패하면 한 번 재로딩하며, 총 2회 실패하면 관리자 확인 단계로 넘어갑니다. 광고 오류는 앱 내부 진단 로그에 기록합니다.
+## 3. 원본 시각, 수정 이력과 근무 구간 분리
 
-이 목록은 코드에서 확인한 구현 범위입니다. 모든 항목의 실제 기기 사용성을 이번 문서 작성 과정에서 검증했다는 의미는 아닙니다.
+`AttendanceRecords`는 최초 기록을, `AttendanceEdits`는 수정 전후 시각과 사유를 보관합니다. `AttendanceEffectiveRecords` 뷰로 최신 변경을 적용한 시각을 조회합니다. 하루 한 번이라는 제약 대신 출근·퇴근을 근무 구간으로 연결하여 자정을 넘는 근무와 하루 여러 구간을 처리합니다.
 
-## 3. 주요 설계 판단
+UTC 저장과 한국 시간 표시·집계를 분리하고, 월 경계·야간 시간대·동명이인을 테스트합니다. 자동 기록은 트랜잭션 안에서 마지막 기록을 확인하여 연속 출근·연속 퇴근과 역순 시각을 거부합니다.
 
-### 3.1 세 모델의 합의와 충돌을 구분
+관리자의 근무 기록 삭제는 해당 원본과 수정 이력을 함께 삭제합니다. Import 역시 근태를 교체하므로 원본 보존은 일반적인 시각 수정 동작의 성질이며, 모든 변경을 영구 보존하는 감사 시스템을 뜻하지 않습니다.
 
-모델별로 정규화된 특징 벡터의 유사도를 계산하고, 임계값과 1·2위 후보 간 점수 차이를 함께 확인합니다. 모델별 후보를 모아 다음 규칙을 적용합니다.
+근거: [저장 구조](sqlite-storage.md), [AttendanceSummary](../lib/features/attendance/attendance_summary.dart), [근무시간 테스트](../test/attendance_summary_test.dart).
 
-1. 서로 다른 직원을 지목하거나 후보 간 차이가 작으면 충돌로 판정합니다. 2 대 1로 갈려도 자동 승인하지 않습니다.
-2. 충돌 없이 두 모델 이상이 같은 직원을 지목하면 자동 승인합니다.
-3. 한 모델만 직원을 지목하면 본인 확인 단계로 전환합니다.
-4. 어떤 모델도 직원을 식별하지 못하면 미인식으로 처리합니다.
+## 4. 데이터 이동 시 얼굴과 근태의 식별자 보존
 
-단일 모델 결과에 사용자가 동의하더라도 자동 근태 기록 조건으로 취급하지 않습니다. 저장 계층에서도 승인 상태와 2표 이상 여부를 다시 검사합니다.
+근태 백업은 얼굴 특징값과 동의·PIN·기기 설정을 포함하지 않습니다. 새 기기에서는 기존 근태 ID를 유지한 채 새 얼굴 ID를 발급하거나 기기에 있는 얼굴을 명시적으로 연결합니다. 연결 변경은 이력 행을 추가하고 원본 근태 ID를 다시 쓰지 않습니다.
 
-이는 오기록을 줄이기 위한 정책입니다. 세 모델을 결합했다는 사실만으로 인식 정확도가 향상되었다고 주장하지 않으며, 임계값과 정책의 효과는 별도 데이터셋으로 평가해야 합니다.
+Import는 형식·크기·참조 관계를 검증한 후 트랜잭션으로 수행합니다. 직전 근태와 연결 상태는 내부 암호화 DB에 한 세대 보관합니다. 새 얼굴, 동의 초안과 근태 연결도 한 트랜잭션으로 저장합니다.
 
-근거: `lib/features/face_recognition/face_consensus.dart`, `face_model.dart`, `lib/features/attendance/attendance_store.dart`.
+근거: [백업과 연결](attendance-backup.md), [AttendanceFaceLink](../lib/features/attendance/attendance_face_link.dart), [FaceProfileStore](../lib/features/face_recognition/face_profile_store.dart).
 
-### 3.2 Flutter와 Android 네이티브 추론 연동
+## 5. 접근 제어와 암호화의 책임 분리
 
-화면과 업무 흐름은 Flutter로 구성하고, 얼굴 검출·전처리·인식·합의 판정·저장을 파일과 클래스 단위로 분리했습니다. TFLite 모델 처리는 `compute`를 이용하며, SFace는 MethodChannel을 통해 Android Kotlin의 ONNX Runtime과 연결합니다. 네이티브 추론은 별도 단일 작업 스레드에서 실행합니다.
+관리자 PIN은 화면 접근을 제어하고, 난수 DB 키는 로컬 파일을 암호화합니다. PIN 변경으로 DB를 재암호화하지 않습니다. 인증된 관리자 영역에서는 세션을 재사용하되 5분 만료와 일반 앱 비활성화 시 잠금을 적용합니다. Import/Export에서 직접 연 파일 선택기로부터의 복귀는 소유 화면과 기존 만료시간을 검사하여 처리합니다.
 
-서로 다른 모델 실행 형식을 하나의 인식 흐름으로 묶되, 판정 로직은 카메라나 네이티브 실행 코드와 분리해 자동 테스트할 수 있도록 구성했습니다.
+평문 DB 전환은 임시 암호화 파일의 데이터·무결성을 검증한 뒤 교체합니다. 키 유실이나 열기 실패를 빈 DB 초기화로 처리하지 않습니다. 백업은 DB 키와 별개인 비밀번호로 암호화합니다.
 
-근거: `lib/features/face_recognition/face_recognition_service.dart`, `face_preprocessor.dart`, `android/app/src/main/kotlin/com/example/afghanhound_0_0_1/MainActivity.kt`.
+근거: [보안 설계](security.md), [EncryptedDatabase](../lib/common/encrypted_database.dart), [AdminSession](../lib/common/admin_session.dart).
 
-### 3.3 근태 원본과 수정 이력 분리
+## 검증과 한계
 
-최초 기록은 `AttendanceRecords`에 보관하고 시각 변경은 `AttendanceEdits`에 추가합니다. 조회용 `AttendanceEffectiveRecords` 뷰에서 최신 변경을 적용하므로 원본 시각과 현재 유효 시각을 함께 다룰 수 있습니다.
+자동 테스트는 업무 규칙·DB 스키마·화면 상태를, 별도 Android 통합 테스트는 실제 모델·SQLCipher·카메라 연동을 다룹니다. 실행 범위와 결과는 [테스트 안내](testing.md)에서 구분합니다.
 
-UTC로 시각을 저장하고 한국 시간 기준으로 표시·집계합니다. 날짜별 단일 출퇴근 제약 대신 출퇴근 세션을 구성하며, 자정을 넘는 근무와 하루 여러 근무 구간을 다룹니다. 자동 기록은 트랜잭션 안에서 최신 상태를 확인하고 추가합니다.
-
-이력은 로컬 DB에 저장됩니다. 외부 감사 시스템이나 변경 불가능한 원장 수준의 보장을 의미하지 않습니다.
-
-근거: `lib/features/face_recognition/face_database.dart`, `lib/features/attendance/attendance_store.dart`, `attendance_summary.dart`.
-
-### 3.4 관리자 인증과 데이터 암호화 분리
-
-관리자 PIN은 화면 접근을 제어하고, 별도로 생성한 난수 기반 키는 DB 암호화에 사용합니다. PIN을 변경해도 DB 전체를 재암호화하지 않습니다. 인증 후 5분 경과와 앱 비활성화 시 관리자 화면을 잠그며, 수동 등록·기록 수정 시 별도 PIN 확인을 요구합니다.
-
-평문 DB 전환에서는 임시 암호화 파일을 생성한 뒤 데이터 차이와 무결성을 검증합니다. 정상 전환이 확인되기 전에는 원본을 보존하고, 키 유실이나 열기 실패를 빈 DB 초기화로 처리하지 않습니다.
-
-얼굴 원본 이미지를 저장하는 대신 모델별 특징 벡터를 보관합니다. 특징 벡터 역시 보호가 필요한 생체정보이며, 암호화와 동의 기능의 구현만으로 법적 준수가 검증되었다고 주장하지 않습니다.
-
-근거: `lib/common/admin_pin.dart`, `admin_session.dart`, `encrypted_database.dart`, `docs/security.md`.
-
-## 4. 기술 구성
-
-- 앱 화면·업무 로직: Flutter, Dart.
-- 주 대상 플랫폼: Android. iOS·Web 디렉터리의 존재를 지원 검증 완료로 간주하지 않습니다.
-- 얼굴 검출: Google ML Kit Face Detection.
-- 특징 추출: MobileFaceNet·CavaFace / TensorFlow Lite, SFace / ONNX Runtime.
-- Android 연동: Kotlin, Flutter MethodChannel.
-- 저장: SQLite / SQLCipher, `flutter_secure_storage`.
-- 업무 연계: Excel 생성·파일 공유.
-- 광고: Google Mobile Ads, UMP 동의 흐름.
-- 검증: Flutter 단위·위젯 테스트, Android 통합 테스트 코드.
-
-## 5. 검증 근거와 현재 한계
-
-### 기존 문서에 기록된 검증
-
-- `docs/face_recognition.md`: 2026-10-28 Android 실제 기기에서 모델 입출력·정규화·해제 등을 확인한 기록이 있습니다. 합성 입력 1회 기준 세 모델 추론 711ms는 참고값이며, 실제 얼굴 인식 전체 지연이나 평균 성능이 아닙니다.
-- `docs/security.md`: 2026-11-10 자동 테스트 96개 통과 및 별도 Android 테스트 앱의 DB 전환·키 오류·데이터 보존 검증 기록이 있습니다.
-
-위 내용은 과거 문서 기록이며 현재 작업 트리에 대한 재실행 결과와 구분합니다. 2026-11-13 문서 작성 중 `flutter analyze --no-pub`와 `flutter test --no-pub`를 실행했으나 결과 출력 없이 대기하여 중단했습니다. 이번 실행의 통과 여부는 확인하지 못했으며 재검증이 필요합니다.
-
-### 제출 전에 보완할 항목
-
-- 저가형 태블릿의 초기 로딩, 평균·상위 지연, 메모리와 장시간 발열 측정.
-- 등록 인원과 조명·안경·자세 조건을 명시한 오인식·미인식 평가.
-- 사진·영상 재생 공격 등에 대한 생체 감지 검증. 현재 생체 감지 성능을 보장하지 않습니다.
-- 최신 release APK의 실제 기기 설치·업무 시나리오 검증.
-- 익명화된 화면 캡처와 실제 동작 영상.
-- 개발 기간, 개인·팀 프로젝트 여부, 본인 담당 범위와 기여도 확인.
-
-CavaFace의 모델 용량과 초기 로딩 비용은 저사양 기기 대응에서 확인할 과제입니다. DB 암호화는 내보낸 Excel에 적용되지 않으며, DB 키 유실 시 복구 체계도 별도로 필요합니다. 단말 시각은 외부 신뢰 시각으로 검증하지 않습니다.
-
-## 6. 포트폴리오 소개 문안
-
-**딱근퇴는 Android 공용 단말에서 얼굴로 출퇴근을 기록하고 근태 내역을 관리하는 Flutter 앱입니다.** MobileFaceNet·CavaFace·SFace의 기기 내 추론 결과를 결합하고, 두 모델 이상이 같은 직원을 지목하더라도 다른 모델의 충돌이 있으면 자동 기록을 보류하도록 설계했습니다. 근태 원본과 수정 이력을 분리하고, SQLCipher 암호화와 관리자 PIN·세션 잠금을 적용해 공용 단말에서 필요한 업무 흐름과 데이터 보호를 함께 구현했습니다.
-
-본인 담당 범위와 측정 결과가 확인되면 이 문안에 추가합니다.
-
-## 7. 후속 산출물 구성
-
-1. **시스템 설계서:** 구성 요소, 얼굴 등록·식별·자동 기록 시퀀스, 데이터 관계, 인증·암호화 전환과 실패 처리.
-2. **구현 결과 및 검증서:** 화면별 시나리오, 테스트 실행 결과, 실기기 성능, 알려진 한계.
-3. **제출용 요약본:** 문제·핵심 설계·실제 화면·검증된 결과를 중심으로 압축한 소개 자료.
-
-현재 README는 Flutter 기본 안내 상태이며, 최종 문서 구성이 정리되면 프로젝트 소개와 실행·검증 경로를 연결하는 진입 문서로 개선할 수 있습니다.
+모델 결합만으로 정확도 향상을 주장하지 않습니다. 실제 사용자 데이터에 대한 임계값 평가, 사진·영상 공격 방어, 저사양 단말 성능과 장시간 운용은 검증 과제로 남아 있습니다. 단말 시각을 신뢰하며 외부 서버 기준 시각이나 변경 불가능한 감사 원장을 제공하지 않습니다.

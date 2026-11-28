@@ -1,35 +1,52 @@
-# 얼굴 등록 SQLite 저장 구조
+# 로컬 데이터 저장 구조
 
-현재는 앱 전용 데이터베이스 디렉터리의 SQLCipher 암호화 파일 `afghanhound.encrypted.db`를 사용하며 스키마 버전은 7입니다. 기존 `afghanhound.db`의 암호화 전환 절차는 [보안 문서](security.md)를 참고합니다. 아래 출퇴근 규칙 설명은 초기 버전의 기록이므로 현재 동작 전체를 설명하지 않습니다.
+## 저장 위치와 스키마
 
-- `Users`: `UserKey`(고유 키), `Name`(중복 허용).
-- `FaceSamples`: `SampleKey`, `UserKey`(외래 키), `Position`(기존 샘플 순서).
-- `FaceEmbeddings`: `SampleKey`(외래 키), `ModelID`(모델/전처리 버전 포함), `VectorJSON`(숫자 배열). 샘플과 모델 조합은 유일합니다.
-- `AppMetadata`: 기존 저장소 이관 완료 여부.
-- `AttendanceRecords`: 내역 키, 사용자 키, 당시 이름, 한국 기준 날짜, 출근/퇴근 구분, 프레임 수신 시각(UTC 밀리초), 일치 모델 수.
+[EncryptedDatabase](../lib/common/encrypted_database.dart)는 SQLCipher의 `getDatabasesPath()` 아래 `afghanhound.encrypted.db`를 엽니다. 난수 DB 키는 `flutter_secure_storage`에 별도로 저장합니다. 실제 절대 경로는 Android 앱 패키지와 기기 환경에 따라 달라집니다.
 
-## 출퇴근 자동 기록
+현재 스키마는 **11**입니다. 정의와 업그레이드는 [FaceDatabase](../lib/features/face_recognition/face_database.dart), 근태·얼굴 연결은 [AttendanceFaceLink](../lib/features/attendance/attendance_face_link.dart)에 있습니다.
 
-카메라 화면 상단에서 출근/퇴근을 선택합니다. 초기 모드는 출근이며 앱 재실행 시 출근으로 시작합니다. 등록/샘플 추가 중에는 출퇴근을 기록하지 않습니다. 일반 인식에서 두 모델 이상이 같은 사용자에 일치한 경우만 기록합니다. 한 모델의 일치에 대한 수동 확인은 출퇴근을 기록하지 않습니다.
+## 얼굴과 직원
 
-단말 시각을 UTC로 저장하고 UTC+9로 날짜와 표시 시간을 계산합니다. 사용자 키·한국 날짜·모드에 UNIQUE 제약을 적용하며, 조회와 추가도 하나의 트랜잭션으로 처리합니다. 이미 있으면 최초 시각을 유지합니다. 출근 내역이 없어도 퇴근은 독립적으로 기록됩니다. 모드를 전환하면 이전 모드로 분석 중이던 결과는 무효화합니다.
+- `Users`: 얼굴 등록의 고유 `UserKey`와 이름. 이름 중복은 허용합니다.
+- `UserStatus`: 직원 활성 상태.
+- `FaceSamples`: 사용자별 샘플 위치. 최대 5개입니다.
+- `FaceEmbeddings`: 샘플·모델별 특징 벡터 JSON. `(SampleKey, ModelID)`가 기본 키입니다.
+- `FaceSampleUsage`: 샘플의 관찰·일치 횟수와 점수 누계.
+- `AppMetadata`: 구버전 이관 완료 등의 상태.
 
-출퇴근 내역은 사용자/얼굴 샘플을 갱신하거나 삭제해도 남도록 외래 키 삭제 연쇄에 포함하지 않습니다. 고유 키와 당시 이름을 함께 보존합니다. 출퇴근 내역 메뉴에서는 최신 순으로 100건씩 조회하며 이전 내역 더 보기와 새로고침을 제공합니다. 목록을 보는 동안 카메라를 중지하고 돌아오면 기존 실행 상태로 복구합니다.
+직원 삭제 시 사용자에 연결된 샘플·특징값·사용 통계·활성 상태는 외래키로 함께 삭제합니다. 원본 사진은 저장하지 않습니다. 코드상 얼굴 등록 한도는 100명이며 실기기 성능 한도와는 구분합니다.
 
-사용자 삭제는 외래 키의 ON DELETE CASCADE로 샘플과 특징값까지 삭제합니다. 얼굴 사진은 저장하지 않습니다. 누락된 모델 결과는 해당 행이 없으며, 읽을 때 기존 모델의 null 샘플 위치로 복원됩니다.
+현재 신규 등록은 `SetNewProfile`, 샘플 변경은 `SetProfileSamples`, 활성 상태 변경은 `SetProfileActive`로 저장합니다. 구버전 이관 등에 쓰는 전체 목록 저장도 남아 있지만 일반 샘플 변경이 매번 전체 사용자를 지우는 구조는 아닙니다.
 
-## 기존 데이터 이관
+## 근태 원본과 수정
 
-인식 서비스 초기화 시 기존 `afghanhound.face_profiles.v1` 보안 저장값을 검사합니다. v1~v3 데이터를 검증하고 SQLite 트랜잭션 안에서 기록 및 재조회한 뒤 완료 표식을 기록합니다. 커밋 후에만 기존 저장값을 삭제합니다. 오류가 발생하면 트랜잭션을 롤백하고 원본을 보존합니다. 커밋 이후 원본 정리가 실패해도 완료 표식 때문에 재이관하지 않습니다.
+- `AttendanceRecords`: 근태 직원 ID, 당시 이름, 출근/퇴근, 최초 UTC 시각, 한국 기준 근무일, 모델 표 수, 수동 입력 사유·시각과 연결 순서.
+- `AttendanceEdits`: 원본 기록 ID, 수정 전후 UTC 시각, 수정한 시각과 사유.
+- `AttendanceEffectiveRecords`: 원본에 가장 최근 수정값을 적용하는 조회용 뷰.
 
-기존 사용자 키는 변경하지 않습니다. 새 사용자만 자동 생성 키를 사용합니다.
+자동 기록은 `accepted`와 2표 이상 조건을 검사하고, 트랜잭션 안에서 근태 ID에 해당하는 마지막 유효 기록을 확인합니다. 최초 퇴근, 연속 출근·연속 퇴근, 마지막 기록보다 과거인 시각은 거부합니다. 하루에 한 번만 출퇴근하도록 하는 UNIQUE 제약은 현재 스키마에 없습니다.
 
-## 현재 범위와 후속 작업
+일반 조회는 [AttendanceStore](../lib/features/attendance/attendance_store.dart)에서 근무 구간을 구성합니다. 하루 여러 근무 구간과 자정을 넘는 구간을 다루며, 월별 주간·야간 시간은 [AttendanceSummary](../lib/features/attendance/attendance_summary.dart)에서 집계합니다. 표시와 집계는 한국 시간(UTC+9) 기준이며 단말 시각을 사용합니다.
 
-현재 `SetProfiles` 계약은 전체 목록 저장이므로, 한 트랜잭션에서 전체 목록을 교체합니다. 사용자 키는 유지되지만 샘플 키는 재생성될 수 있습니다. 자동 보강 이력이나 외부 샘플 참조를 추가하기 전에는 사용자/샘플 단위 변경 API로 전환해야 합니다.
+수동 입력은 사유와 입력 시각을 남기고, 시각 수정은 원본을 바꾸지 않고 이력을 추가합니다. 다만 **근무 기록 삭제는 해당 원본과 수정 이력을 함께 삭제**하고, Import는 근태 테이블을 교체합니다. 변경 불가능한 원장은 아닙니다.
 
-현재 DB 파일 암호화가 적용되며, 단일 모델 후보 확인 후 샘플 갱신 기능도 있습니다. 기존 Android 백업 금지 설정과 최대 100명, 사용자당 최대 5개 샘플 제한을 유지합니다.
+근태는 얼굴 테이블의 삭제 연쇄에 연결하지 않습니다. 얼굴 등록을 삭제해도 과거 근태의 ID와 당시 이름은 남습니다.
 
-SQLite 플러그인을 추가했으므로 앱을 완전히 다시 빌드해 실행해야 합니다. 핫 리로드만으로는 네이티브 플러그인이 반영되지 않습니다.
+## 동의와 연결 이력
 
-참고: https://pub.dev/packages/sqflite
+- `AppConsents`: 관리자 앱 이용 동의. 문서 ID·버전·언어·표시 원문·UTC 시각·주체 역할을 보관합니다. `(DocumentID, DocumentVersion)` 중복은 최초 기록을 유지합니다.
+- `EmployeeConsents`: 직원 ID·이름·사업장명·문서 버전·언어·원문·동의와 철회 시각. 얼굴 삭제 후에도 보존합니다.
+- `AttendanceFaceLinks`: 근태 ID와 얼굴 ID의 연결·해제·기본 연결 복원 이력. 기존 이력을 수정하는 대신 새 행을 추가합니다.
+- `AttendanceFaceLinkHeads`: 근태 ID별 최신 연결 상태를 읽는 뷰.
+- `AttendanceImportRecovery`: 직전 Import 전의 근태와 연결 상태를 담는 단일 복구본.
+
+같은 이름이라는 이유만으로 근태와 얼굴을 연결하지 않습니다. 새 얼굴 등록에서 받은 동의 초안과 선택적 근태 연결은 얼굴 저장과 같은 트랜잭션으로 처리합니다. 상세 흐름은 [백업 문서](attendance-backup.md)와 [동의 문서](app-consent.md)에 있습니다.
+
+## 구버전 데이터 이관
+
+기존 보안 저장소의 `afghanhound.face_profiles.v1` JSON은 [FaceProfileStore](../lib/features/face_recognition/face_profile_store.dart)에서 형식 v1~v3와 모델 ID를 검사합니다. DB 트랜잭션 안에서 저장·재조회하고 완료 표식을 남긴 뒤 원래 저장값을 삭제합니다. 누락된 모델 특징값을 만들어 넣지 않습니다.
+
+기존 평문 `afghanhound.db`는 데이터·무결성을 검증하며 암호화 DB로 전환합니다. 성공하기 전에는 원본을 보존하며 키 유실을 새 DB 생성으로 처리하지 않습니다. 절차는 [보안 문서](security.md)에 있습니다.
+
+스키마 업그레이드는 근태, 수정 이력, 샘플 통계, 수동 입력, 활성 상태, 앱 동의, 직원 동의, 수정 사유와 연결 이력을 순서대로 추가합니다. 테스트용 SQLite FFI는 스키마·트랜잭션 검증에 사용하며, SQLCipher 자체는 별도 Android 테스트로 확인합니다.

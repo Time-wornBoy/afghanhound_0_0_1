@@ -1,68 +1,38 @@
-# AdMob integration
+# 광고 흐름과 진단
 
-- Android app ID: `ca-app-pub-2338508943945024~5855675830`.
-- Release interstitial unit: `ca-app-pub-2338508943945024/2052162190`.
-- Debug/profile builds use Google's Android test interstitial unit.
-- Release banner unit: `ca-app-pub-2338508943945024/8262347325`.
-- Debug/profile banners use Google's Android test banner unit.
+## 표시 위치와 설정
 
-Opening history or monthly history pauses the camera and enters
-`AttendanceAdGate`: interstitial first, then administrator PIN, then history.
-Cancelling PIN returns to the camera without mounting history.
-The face-recognition attendance screen displays a bottom banner; history screens
-do not contain banners. The banner refreshes consent before its first request.
-Failed banner requests retry after 30, 60, then at most every 120 seconds while
-the camera route is active. Backgrounding cancels the retry timer; returning to
-the foreground retries an absent banner. Pending and successful requests are
-not duplicated. Successful banners keep AdMob's configured refresh behavior.
-Switching from settings to either report, switching between the two reports,
-or revisiting a report starts a new interstitial gate in AdminWorkspace.
-The camera route marks only its first ad attempt as already handled to avoid showing
-the same entry's ad twice. Refreshing or filtering within a report is not a new entry.
-Only Android requests ads; iOS needs its own AdMob IDs.
+광고는 Android에서만 요청합니다. 출퇴근 카메라 화면은 배너를 표시하고, 출퇴근 내역·월 근무내역 진입은 전면 광고 흐름을 거칩니다. 내역 화면에는 배너를 표시하지 않습니다.
 
-Consent is refreshed on entry. Required consent forms are shown before ad
-requests, with a privacy-options entry point when required by UMP. Configure
-applicable messages in the AdMob Privacy & messaging console before release.
-An ad is requested only when UMP permits it. Each entry has at most two attempts:
-the first failure automatically reloads, and the second failure continues to
-administrator access. Consent unavailability, timeout, loading failure and display
-failure count as failed attempts. Network preparation times out after 15 seconds
-per attempt (up to 30 seconds for two timeouts, excluding time answering consent
-forms and ad notices). A loaded interstitial has a notice with a single watch-ad action.
-Ads that display normally must close before access begins;
-the deadline does not interrupt a displayed ad. Late callbacks cannot show an ad
-after the gate has completed. PIN verification is still required where applicable,
-and background completion defers retry or PIN until the app resumes. Duplicate or
-stale failure callbacks do not count as another attempt. Existing administrator session
-protection continues to apply. Production delivery still depends on AdMob account/app readiness.
+Debug/profile은 테스트 광고 단위를, Release는 코드에 설정된 운영 광고 단위를 사용합니다. 앱 ID는 [AndroidManifest.xml](../android/app/src/main/AndroidManifest.xml), 광고 단위 선택은 [AttendanceAdGate](../lib/features/attendance/attendance_ad_gate.dart)와 [AttendanceBanner](../lib/features/attendance/attendance_banner.dart)에 있습니다. 이 저장소를 별도 앱으로 배포할 때는 본인 앱의 ID와 동의 설정을 준비해야 합니다.
 
-Device verification: open history and monthly history, close the test ad, then
-verify camera recognition resumes only after leaving history. Also check offline
-entry (must retry once, then continue to administrator access), settings-to-report navigation in both directions,
-report-to-report navigation in both directions, back navigation during loading,
-and background/foreground transitions.
-Never use live ads for interactive development testing.
+## 전면 광고와 관리자 진입
 
-Tests simulate SDK callbacks; live Android ad delivery must be checked separately.
-2026-11-24: 32 targeted retry/logging/navigation/PIN/localization tests passed;
-Flutter analysis reported no issues. This change has not been installed on a device.
+화면 진입마다 UMP 동의 상태를 갱신하고, 광고 요청이 가능한 상태에서만 광고를 불러옵니다. 필요한 동의 화면과 개인정보 옵션 진입점을 제공합니다. 앱의 이용약관 동의와 광고 SDK 동의는 별도입니다.
 
-Ad diagnostics are emitted to logcat with `[AttendanceAds]` and saved locally under
-the application support directory in `diagnostics/attendance_ads.jsonl`.
-Rotation retains `attendance_ads.previous.jsonl`; each file is limited to 256 KiB.
-Entries include UTC time, screen, entry ID, attempt (1 or 2), stage and retry/access
-decision. SDK errors include domain, code, message and, when available, response ID
-and mediation adapter. Employee data, face data, PIN values and response extras
-are excluded. Logs are not uploaded or included in attendance exports. Log storage
-failure does not block advertising or PIN verification.
+[AdminWorkspace](../lib/common/admin_workspace.dart)는 설정에서 내역으로 이동하거나 두 내역 사이를 전환할 때도 새 광고 진입을 시작합니다. 최초 진입을 중복 처리하지 않으며, 같은 화면의 필터 변경·새로고침은 새 진입이 아닙니다.
 
-When ads differ between devices, first compare installed build mode (test versus
-release ads), network, ad-filtering apps and private DNS configuration. A load
-failure alone does not establish ad blocking; inspect SDK error details and compare
-the affected device with filtering temporarily disabled or an app exception enabled.
+1. 진입당 최대 두 번 준비를 시도합니다.
+2. 첫 실패는 자동 재시도합니다. 동의 확인 불가·시간 초과·불러오기·표시 오류 등을 실패로 처리합니다.
+3. 두 번째 실패 후 관리자 접근 확인으로 넘어갑니다. 광고 실패가 PIN 확인이나 세션 잠금을 해제하지 않습니다.
+4. 정상 로드된 광고는 안내를 확인한 뒤 표시하고, 광고가 닫힌 후 접근을 진행합니다. 안내에 건너뛰기 버튼은 없습니다.
 
-References:
-- https://developers.google.com/admob/flutter/interstitial
-- https://developers.google.com/admob/flutter/privacy
-- https://developers.google.com/admob/flutter/banner
+네트워크 준비 제한은 시도당 15초입니다. 사용자 동의·광고 안내에 응답하는 시간과 정상 표시 중인 광고 시간을 15초로 제한하는 것은 아닙니다. 오래된 콜백·중복 실패를 검사하고, 백그라운드에서 완료된 재시도·PIN 진입은 앱 복귀 후 처리합니다.
+
+## 배너
+
+배너도 첫 요청 전 동의를 확인합니다. 실패 시 30초, 60초, 이후 최대 120초 간격으로 재시도합니다. 백그라운드에서는 타이머를 취소하고, 복귀 시 배너가 없으면 다시 시도합니다. 이미 요청 중이거나 정상 표시된 배너를 중복 요청하지 않습니다.
+
+## 진단 로그
+
+[AttendanceAdLog](../lib/features/attendance/attendance_ad_log.dart)는 logcat의 `[AttendanceAds]`와 앱 지원 디렉터리의 `diagnostics/attendance_ads.jsonl`에 진입·시도·단계·오류와 접근 결정을 기록합니다. 현재 파일과 이전 파일을 각각 최대 256KiB로 순환 보관합니다.
+
+기록 항목은 UTC 시각, 화면, 진입 ID, 시도 번호, SDK 오류 코드·메시지와 가능한 경우 응답 ID·중개 어댑터입니다. 직원 데이터·얼굴 데이터·PIN·응답 extras는 포함하지 않으며 서버에 업로드하거나 근태 백업에 넣지 않습니다. 로그 저장 실패가 화면 접근을 막지 않도록 처리합니다.
+
+광고 실패만으로 광고 차단을 확정하지 않습니다. 빌드 모드, 네트워크, 기기 DNS·필터 설정과 SDK 오류를 함께 확인합니다.
+
+## 검증
+
+[광고 진입 테스트](../test/attendance_ad_gate_test.dart), [관리자 화면 전환 테스트](../test/admin_workspace_ads_test.dart), [배너 테스트](../test/attendance_banner_test.dart), [로그 테스트](../test/attendance_ad_log_test.dart)는 모의 SDK 콜백으로 상태 전환을 검사합니다.
+
+실제 광고 송출·UMP 화면·카메라 복귀는 Android에서 별도로 확인해야 합니다. 개발 중에는 테스트 광고를 사용합니다. 실행 결과는 [테스트 안내](testing.md)에 정리합니다.
